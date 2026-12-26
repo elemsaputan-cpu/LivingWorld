@@ -13,10 +13,13 @@ var _origin := Vector2.ZERO
 var _clock_label: Label
 var _status_label: Label
 var _licence_panel: PanelContainer
+var _bar := HBoxContainer.new()
+## True while a full-screen panel is open, so touches do not walk or look.
+var panel_open := false
 
 
 func _ready() -> void:
-	var bar := HBoxContainer.new()
+	var bar := _bar
 	bar.position = Vector2(32, 24)
 	bar.add_theme_constant_override("separation", 24)
 	add_child(bar)
@@ -36,8 +39,7 @@ func _process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	# Drags scroll the licence text while it is open.
-	if _licence_panel != null and _licence_panel.visible:
+	if panel_open or (_licence_panel != null and _licence_panel.visible):
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
@@ -69,12 +71,25 @@ func _notification(what: int) -> void:
 		move_vector = Vector2.ZERO
 
 
-func _add_button(parent: Control, text: String, action: Callable) -> void:
+## Adds a top bar button before the status text.
+func add_button(text: String, action: Callable) -> Button:
+	var button := _add_button(_bar, text, action)
+	_bar.move_child(_status_label, -1)
+	return button
+
+
+func close_licences() -> void:
+	if _licence_panel != null:
+		_licence_panel.visible = false
+
+
+func _add_button(parent: Control, text: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(140, 64)
+	button.custom_minimum_size = Vector2(120, 64)
 	button.pressed.connect(action)
 	parent.add_child(button)
+	return button
 
 
 func _on_save() -> void:

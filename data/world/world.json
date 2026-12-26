@@ -1,0 +1,45 @@
+{
+  "seed": 20261226,
+  "spawn": "talisay",
+  "coast_x": -3350,
+  "mountain": {"x": 2900, "z": -2900, "height": 200},
+  "river": [[1900,-1500],[1000,-900],[400,200],[-600,900],[-1800,1300],[-3500,1500]],
+  "settlements": [
+    {"id":"marisol","name":"Marisol City","type":"metropolis","x":0,"z":0,"radius":520,"elevation":8},
+    {"id":"san_isidro","name":"San Isidro","type":"city","x":-1400,"z":-1900,"radius":380,"elevation":9},
+    {"id":"talisay","name":"Talisay","type":"town","x":1500,"z":900,"radius":240,"elevation":8},
+    {"id":"bagong_silang","name":"Bagong Silang","type":"village","x":2700,"z":1900,"radius":180,"elevation":9},
+    {"id":"villa_verde","name":"Villa Verde","type":"subdivision","x":700,"z":-700,"radius":220,"elevation":9},
+    {"id":"palayan","name":"Palayan","type":"farming","x":-900,"z":2300,"radius":340,"elevation":7},
+    {"id":"kalawang","name":"Kalawang Industrial Park","type":"industrial","x":1700,"z":-300,"radius":300,"elevation":8},
+    {"id":"sentro","name":"Sentro Exchange","type":"commercial","x":-900,"z":-500,"radius":240,"elevation":8},
+    {"id":"port_amihan","name":"Port Amihan","type":"coastal","x":-2900,"z":-400,"radius":300,"elevation":6},
+    {"id":"mataas","name":"Mataas","type":"mountain","x":2500,"z":-2400,"radius":180,"elevation":170}
+  ],
+  "roads": [
+    {"from":"marisol","to":"port_amihan","kind":"highway"},
+    {"from":"marisol","to":"san_isidro","kind":"highway"},
+    {"from":"marisol","to":"talisay","kind":"highway"},
+    {"from":"marisol","to":"kalawang","kind":"highway"},
+    {"from":"kalawang","to":"mataas","kind":"highway","via":[[2100,-1300],[2350,-1900]]},
+    {"from":"marisol","to":"villa_verde","kind":"local"},
+    {"from":"marisol","to":"sentro","kind":"local"},
+    {"from":"sentro","to":"san_isidro","kind":"local"},
+    {"from":"sentro","to":"port_amihan","kind":"local"},
+    {"from":"talisay","to":"bagong_silang","kind":"local"},
+    {"from":"marisol","to":"palayan","kind":"local"},
+    {"from":"palayan","to":"port_amihan","kind":"local"}
+  ],
+  "types": {
+    "metropolis":  {"block":64,"street":10,"floors":[8,24],"core":{"towers":4,"commercial":3,"apartments":2,"public":1},"outer":{"residential":4,"apartments":4,"commercial":1,"park":1,"public":1}},
+    "city":        {"block":64,"street":9,"floors":[4,10],"core":{"commercial":4,"apartments":3,"towers":1,"public":1},"outer":{"residential":6,"apartments":2,"commercial":1,"park":1,"public":1}},
+    "town":        {"block":56,"street":8,"floors":[3,4],"core":{"commercial":4,"public":2,"residential":2},"outer":{"residential":7,"park":1,"farm":1}},
+    "village":     {"block":56,"street":7,"floors":[2,3],"core":{"residential":4,"commercial":1,"public":1},"outer":{"residential":4,"farm":4,"park":1}},
+    "subdivision": {"block":56,"street":8,"floors":[2,3],"core":{"residential":6,"park":1},"outer":{"residential":9,"park":1}},
+    "farming":     {"block":80,"street":7,"floors":[2,3],"core":{"residential":2,"commercial":1,"farm":2},"outer":{"farm":8,"residential":1}},
+    "industrial":  {"block":72,"street":11,"floors":[3,4],"core":{"industrial":5,"commercial":2},"outer":{"industrial":9,"commercial":1}},
+    "commercial":  {"block":64,"street":10,"floors":[4,8],"core":{"commercial":6,"towers":2},"outer":{"commercial":7,"park":1,"apartments":1}},
+    "coastal":     {"block":56,"street":8,"floors":[3,5],"core":{"commercial":4,"public":1,"residential":2},"outer":{"residential":5,"commercial":1,"park":1,"industrial":1}},
+    "mountain":    {"block":56,"street":7,"floors":[2,3],"core":{"residential":3,"commercial":1,"public":1},"outer":{"residential":5,"park":2,"farm":1}}
+  }
+}

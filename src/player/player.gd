@@ -2,11 +2,16 @@ extends CharacterBody3D
 ## Third-person character. Touch input comes from the HUD; arrow keys work on desktop.
 
 const SPEED := 4.5
+const MODES := ["Walk", "Run", "Drive"]
+const MODE_SPEEDS := [SPEED, 9.0, 24.0]
+const WORLD_FORMAT := 2
+const SWIM_HEIGHT := -0.8
 const GRAVITY := 9.8
 const LOOK_SENSITIVITY := 0.005
-const FALL_LIMIT := -10.0
 
 var hud: CanvasLayer
+var world: Node3D
+var mode := 0
 var _pivot: Node3D
 var _spawn_position := Vector3.ZERO
 
@@ -14,6 +19,7 @@ var _spawn_position := Vector3.ZERO
 func _ready() -> void:
 	add_to_group("persist")
 	_spawn_position = position
+	floor_snap_length = 1.0
 
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.35
@@ -39,6 +45,7 @@ func _ready() -> void:
 	_pivot.add_child(arm)
 	var camera := Camera3D.new()
 	camera.current = true
+	camera.far = 1200.0
 	arm.add_child(camera)
 
 	if hud != null:
@@ -50,14 +57,36 @@ func _physics_process(delta: float) -> void:
 	if hud != null and hud.move_vector != Vector2.ZERO:
 		input = hud.move_vector
 	var direction := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, _pivot.rotation.y)
-	velocity.x = direction.x * SPEED
-	velocity.z = direction.z * SPEED
+	velocity.x = direction.x * float(MODE_SPEEDS[mode])
+	velocity.z = direction.z * float(MODE_SPEEDS[mode])
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
 	move_and_slide()
-	# The test ground has no walls, so recover anyone who walks off it.
-	if position.y < FALL_LIMIT:
-		position = _spawn_position
+	_keep_in_world()
+
+
+## Swim at the surface, stay inside the map and recover from falling through ground.
+func _keep_in_world() -> void:
+	position.x = clampf(position.x, -4080.0, 4080.0)
+	position.z = clampf(position.z, -4080.0, 4080.0)
+	var ground: float = world.data.height_at(position.x, position.z)
+	if position.y < ground - 3.0:
+		position.y = ground + 1.2
 		velocity = Vector3.ZERO
+	elif position.y < SWIM_HEIGHT and ground < SWIM_HEIGHT:
+		position.y = SWIM_HEIGHT
+		velocity.y = 0.0
+
+
+func cycle_mode() -> void:
+	mode = (mode + 1) % MODES.size()
+
+
+func mode_name() -> String:
+	return MODES[mode]
+
+
+func camera_yaw() -> float:
+	return _pivot.rotation.y
 
 
 func _on_look_dragged(relative: Vector2) -> void:
@@ -70,7 +99,7 @@ func save_id() -> String:
 
 
 func get_save_data() -> Dictionary:
-	return {"position": [position.x, position.y, position.z], "yaw": _pivot.rotation.y}
+	return {"position": [position.x, position.y, position.z], "yaw": _pivot.rotation.y, "world": WORLD_FORMAT}
 
 
 func apply_save_data(data: Dictionary) -> void:
@@ -78,6 +107,11 @@ func apply_save_data(data: Dictionary) -> void:
 	if p is Array and p.size() == 3 and p.all(_is_number):
 		position = Vector3(float(p[0]), float(p[1]), float(p[2]))
 		velocity = Vector3.ZERO
+	# Saves from the old test village have no place in this world.
+	var format: Variant = data.get("world")
+	if not _is_number(format) or int(format) != WORLD_FORMAT:
+		position = _spawn_position
+	world.ensure_ground(position)
 	var yaw: Variant = data.get("yaw")
 	if _is_number(yaw):
 		_pivot.rotation.y = float(yaw)

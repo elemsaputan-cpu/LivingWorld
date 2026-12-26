@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fast checks that need no Godot install. Not a GDScript compiler."""
+import json
 import re
 import sys
 from pathlib import Path
@@ -13,6 +14,19 @@ REQUIRED = [
     "TESTING_REPORT.md", "THIRD_PARTY_NOTICES.md",
 ]
 problems = [f"missing required file: {p}" for p in REQUIRED if not (ROOT / p).is_file()]
+
+world_file = ROOT / "data/world/world.json"
+try:
+    world = json.loads(world_file.read_text(encoding="utf-8"))
+    ids = {s["id"] for s in world["settlements"]}
+    for road in world["roads"]:
+        if road["from"] not in ids or road["to"] not in ids:
+            problems.append(f"world.json: road to unknown settlement {road}")
+    for s in world["settlements"]:
+        if s["type"] not in world["types"]:
+            problems.append(f"world.json: unknown type {s['type']}")
+except (OSError, KeyError, ValueError) as error:
+    problems.append(f"world.json: {error}")
 
 for path in ROOT.rglob("*"):
     rel = path.relative_to(ROOT)

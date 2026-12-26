@@ -1,0 +1,187 @@
+extends RefCounted
+## Turns settlement definitions into streets, zoned blocks and building records.
+## Records are plain data so residents and the economy can use unloaded areas.
+
+const WorldData := preload("res://src/world/world_data.gd")
+const GOODS := ["processed food", "textiles", "building materials", "tools"]
+const CROPS := ["rice", "vegetables", "poultry", "fruit"]
+const CIVIC := ["school", "clinic", "town_hall", "market"]
+
+var buildings_by_chunk := {}
+var totals := {}
+var building_count := 0
+var _data: WorldData
+var _rng := RandomNumberGenerator.new()
+
+
+func generate(data: WorldData) -> void:
+	_data = data
+	for s in data.settlements:
+		_rng.seed = hash(str(s["id"])) + data.world_seed
+		totals[s["id"]] = {"buildings": 0, "households": 0, "jobs": 0}
+		var type: Dictionary = data.types[s["type"]]
+		_add_streets(s, type)
+		_add_blocks(s, type)
+
+
+func buildings_in_chunk(key: Vector2i) -> Array:
+	return buildings_by_chunk.get(key, [])
+
+
+func _add_streets(s: Dictionary, type: Dictionary) -> void:
+	var center: Vector2 = s["center"]
+	var radius: float = s["radius"]
+	var block := float(type["block"])
+	var count := floori(radius / block)
+	for line in range(-count, count + 1):
+		for half_step in range(-count * 2, count * 2):
+			var from := Vector2(line * block, half_step * block * 0.5)
+			var to := Vector2(line * block, (half_step + 1) * block * 0.5)
+			_add_street(center, radius, from, to, type, s["elevation"])
+			_add_street(center, radius, Vector2(from.y, from.x), Vector2(to.y, to.x), type, s["elevation"])
+
+
+func _add_street(center: Vector2, radius: float, from: Vector2, to: Vector2, type: Dictionary, elevation: float) -> void:
+	if from.length() > radius or to.length() > radius:
+		return
+	# Keep streets off the river banks; highways and local roads provide the bridges.
+	if _data.river_distance(center + (from + to) * 0.5) < 80.0:
+		return
+	var a := center + from
+	var b := center + to
+	_data.add_segment(Vector3(a.x, elevation, a.y), Vector3(b.x, elevation, b.y), float(type["street"]), "street")
+
+
+func _add_blocks(s: Dictionary, type: Dictionary) -> void:
+	var center: Vector2 = s["center"]
+	var radius: float = s["radius"]
+	var block := float(type["block"])
+	var count := floori(radius / block)
+	var cells: Array[Vector2] = []
+	for i in range(-count, count):
+		for j in range(-count, count):
+			var offset := Vector2(i + 0.5, j + 0.5) * block
+			if offset.length() > radius - block * 0.3:
+				continue
+			if _data.river_distance(center + offset) < block * 0.5 + 70.0:
+				continue
+			cells.append(offset)
+	cells.sort_custom(_nearer_center)
+	# The central blocks guarantee every settlement has trade, homes and a service.
+	var required := ["commercial", "residential", "public"]
+	if s["type"] == "farming":
+		required.append("farm")
+	if s["type"] == "industrial":
+		required.append("industrial")
+	for index in cells.size():
+		var zone := ""
+		if index < required.size():
+			zone = required[index]
+		else:
+			var ring := "core" if cells[index].length() < radius * 0.35 else "outer"
+			zone = _pick(type[ring])
+		_fill_block(s, type, center + cells[index], block - float(type["street"]) - 4.0, zone, index)
+
+
+static func _nearer_center(a: Vector2, b: Vector2) -> bool:
+	if a.length_squared() == b.length_squared():
+		return a < b
+	return a.length_squared() < b.length_squared()
+
+
+func _pick(weights: Dictionary) -> String:
+	var total := 0.0
+	for key in weights:
+		total += float(weights[key])
+	var roll := _rng.randf() * total
+	for key in weights:
+		roll -= float(weights[key])
+		if roll <= 0.0:
+			return key
+	return weights.keys()[0]
+
+
+func _fill_block(s: Dictionary, type: Dictionary, middle: Vector2, inner: float, zone: String, index: int) -> void:
+	var quarter := inner * 0.25
+	var floors: Array = type["floors"]
+	match zone:
+		"residential":
+			var columns := maxi(1, floori(inner / 12.5))
+			var cell := inner / columns
+			for row in [-1, 1]:
+				for column in columns:
+					var at: Vector2 = middle + Vector2(-inner * 0.5 + cell * (column + 0.5), row * quarter)
+					_add(s, "house", at, Vector3(cell - 3.5, 3.2 if _rng.randf() < 0.7 else 6.2, minf(10.0, inner * 0.4)), row)
+		"apartments", "commercial":
+			for row in [-1, 1]:
+				for column in [-1, 1]:
+					var levels := _rng.randi_range(2, int(floors[0])) if zone == "commercial" else _rng.randi_range(int(floors[0]), int(floors[1]) / 2 + 2)
+					var at: Vector2 = middle + Vector2(column * quarter, row * quarter)
+					_add(s, "shop" if zone == "commercial" else "apartment", at, Vector3(inner * 0.4, levels * 3.2, inner * 0.36), row)
+		"towers":
+			var levels := _rng.randi_range(int(floors[0]), int(floors[1]))
+			_add(s, "office", middle, Vector3(inner * 0.65, levels * 3.2, inner * 0.65), 1)
+		"industrial":
+			for row in [-1, 1]:
+				_add(s, "factory" if row < 0 else "warehouse", middle + Vector2(0, row * quarter), Vector3(inner * 0.8, 8.0, inner * 0.36), row)
+		"farm":
+			_add(s, "farmhouse", middle + Vector2(-quarter, -quarter), Vector3(10.0, 3.2, 8.0), -1)
+			_add(s, "barn", middle + Vector2(quarter, -quarter), Vector3(12.0, 5.0, 10.0), -1)
+			_add(s, "field", middle + Vector2(0, quarter), Vector3(inner, 0.2, inner * 0.45), 1)
+		"public":
+			_add(s, CIVIC[(index + _data.settlements.find(s)) % CIVIC.size()], middle + Vector2(0, -quarter), Vector3(inner * 0.7, 6.4, inner * 0.36), -1)
+			_add(s, "park", middle + Vector2(0, quarter), Vector3(inner, 0.1, inner * 0.45), 1)
+		"park":
+			_add(s, "park", middle, Vector3(inner, 0.1, inner), 1)
+
+
+func _add(s: Dictionary, kind: String, at: Vector2, size: Vector3, door: int) -> void:
+	# Leave room wherever a highway or local road cuts through the settlement.
+	if _data.road_clearance(at) < Vector2(size.x, size.z).length() * 0.5 + 2.0:
+		return
+	var households := 0
+	var jobs := 0
+	var product := ""
+	match kind:
+		"house", "farmhouse":
+			households = 1
+		"apartment":
+			households = roundi(size.y / 3.2) * 4
+		"shop":
+			jobs = 4
+			product = "retail goods"
+		"market":
+			jobs = 12
+			product = "retail goods"
+		"office":
+			jobs = roundi(size.y / 3.2) * 12
+			product = "services"
+		"factory":
+			jobs = 30
+			product = GOODS[_rng.randi() % GOODS.size()]
+		"warehouse":
+			jobs = 8
+			product = "storage"
+		"barn":
+			jobs = 2
+			product = "livestock and storage"
+		"field":
+			jobs = 3
+			product = CROPS[_rng.randi() % CROPS.size()]
+		"school", "clinic", "town_hall":
+			jobs = 15
+			product = "public service"
+	building_count += 1
+	var record := {
+		"id": "%s:%d" % [s["id"], totals[s["id"]]["buildings"]],
+		"settlement": s["id"], "kind": kind,
+		"position": Vector3(at.x, s["elevation"], at.y), "size": size, "door": door,
+		"households": households, "jobs": jobs, "product": product,
+	}
+	totals[s["id"]]["buildings"] += 1
+	totals[s["id"]]["households"] += households
+	totals[s["id"]]["jobs"] += jobs
+	var key := WorldData.chunk_key(at)
+	if not buildings_by_chunk.has(key):
+		buildings_by_chunk[key] = []
+	buildings_by_chunk[key].append(record)
