@@ -1,0 +1,38 @@
+# Architecture
+
+## Principles
+1. **Data is separate from visuals.** Residents, households and businesses are plain data that can be simulated without a 3D node. Nodes are only views of nearby entities.
+2. **One authority.** The offline device or the host owns the world. Clients send requests; the authority validates and applies them.
+3. **Simulation runs on GameClock ticks**, not on render frames.
+4. **Stable string IDs** for every persistent entity; never node paths.
+
+## Modules
+| Module | Folder | Now | Planned responsibility |
+|---|---|---|---|
+| Core | src/core | GameClock | time, shared events, ID registry |
+| World | src/world | test block | chunk streaming, settlements, farms, industry |
+| NPCs and households | src/npc | none | resident records, needs, schedules |
+| Economy and businesses | src/economy | none | money ledger, jobs, goods, prices |
+| Transportation | src/transport | none | road graph, vehicles, transit |
+| Player life | src/player | movement | needs, skills, housing, career |
+| Autonomous simulation | src/simulation | none | tiered updates: near (full), town (coarse), far (statistical) |
+| Networking | src/net | NetSession | replication, interest management, accounts |
+| Mobile UI | src/ui | HUD | menus, inventory, settings |
+| Persistence | src/persistence | SaveManager | migrations, per-region files |
+| Audio and visual | src/av | none | audio buses, LOD, day/night, quality presets |
+
+Folders marked "none" are created when their first file is written.
+
+## Entry point
+`scenes/main/main.tscn` runs `src/main/main.gd`, which builds world, HUD and player. Autoloads: GameClock, SaveManager, NetSession.
+
+## Save contract
+Files with damaged content fall back to `.bak`. Only sections of loaded nodes are written, so before world streaming is added, saves must merge or store unloaded regions. The single player uses the ID `player`; per-account IDs need a migration before multiplayer.
+
+Join the `persist` group and implement `save_id()`, `get_save_data()`, `apply_save_data()`. Bump `SAVE_VERSION` and add a migration when a format changes. Only the authority may load a world save.
+
+## Known gaps before multiplayer
+Player input is read inside `player.gd` (needs an input/intent layer), `main.gd` spawns exactly one player, and nothing is replicated.
+
+## Performance targets (goals, not measured)
+30 FPS on a mid-range ARM64 phone. "Highly realistic" must be balanced against mobile memory, heat and battery; use LOD, streaming, baked lighting and simulation tiers.
