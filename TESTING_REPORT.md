@@ -1,23 +1,26 @@
-# Testing Report - 0.1.1
+# Testing Report - 0.2.0
 
-## Performed in a sandbox without Godot
-- tools/validate_project.py passes, and fails when given a broken resource path.
-- Workflow YAML parses; every `run` block passes `bash -n`.
-- The "Configure Godot and signing key" step ran locally with a stand-in SDK path and produced settings and a keystore.
-- ZIP integrity, root layout and contents compared with the source tree.
+## Previous version
+0.1.1: build, install and phone checklist passed (reported by owner).
 
-## Written but never run
-`tests/smoke_test.tscn`: ground contact, clock, save round trip, damaged save, backup, bad values, fall recovery, host/join authority, licence text.
+## Performed for 0.2.0 (no Godot available here)
+- tools/validate_project.py: passes (references, brackets, indentation, world data cross-references).
+- Manual review of GDScript for type and layout errors.
+- A Python approximation of the layout rules (terrain noise omitted): every settlement has homes and jobs, about 2,350 buildings, no overlapping settlements, four road links cross the river. This is not a test of the GDScript.
+- ZIP integrity and contents compared with the source tree.
+
+## Written for CI, not yet run
+All earlier smoke checks, plus: settlement types, homes/jobs, above water, road route to each, old-save migration, standing after streaming, full-detail chunk count, bridge deck, chunk pooling.
 
 ## Not verified
-GDScript compilation, Godot import, Android preset acceptance, CI run, APK export and signing, phone behaviour, two-device networking.
+GDScript compilation, the APK, rendering, occlusion culling, performance, map and touch behaviour.
 
-## Phone checklist after a green build
-1. Installs and opens in landscape.
-2. Ground, road and buildings are visible.
-3. Left drag walks, right drag turns the camera, buildings block you.
-4. Clock advances.
-5. Save, walk away, Load: position and time return.
-6. Close, reopen, Load: save is still there.
-7. Licences opens, scrolls and closes.
-8. Walk off the edge of the ground: you return to the start.
+## Phone checklist
+1. Starts in Talisay on a street; no falling through ground.
+2. Enter a house and a shop; walls block you; the label names them.
+3. Map opens; choose Marisol City; directions appear and lead there (use Drive).
+4. Cross a river bridge.
+5. Visit the coast, Mataas and a farm.
+6. Save far from spawn, move, Load: you return and the ground is there.
+7. Note stutter, frame rate feel, heat and load time on your phone.
+8. Licences still opens.

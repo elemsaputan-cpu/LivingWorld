@@ -1,7 +1,11 @@
 # Upload Instructions
 
-## Already uploaded 0.1.0?
-Upload **all** contents of this ZIP over the repository (Add file → Upload files). Same-named files are replaced. No file needs deleting. Keep any `.uid` or `.import` files the editor created. If `.github/workflows/android-build.yml` is not replaced by drag-and-drop, open it on GitHub, edit, replace its whole contents with the new file and commit.
+## Updating from 0.1.1 to 0.2.0
+1. Extract the ZIP. On a computer, show hidden files.
+2. In your repository: **Add file -> Upload files**. Drag in **everything inside** the extracted folder, keeping folders (`data/`, `src/`, `tests/`, `tools/`, `.github/`).
+3. Commit to `main`. Same-named files are replaced; delete nothing.
+4. Check that `data/world/world.json` exists on GitHub, and that the workflow file shows `world.json` in its "Verify APK" step. If the workflow was not replaced, edit it on GitHub and paste in the new contents.
+5. Open **Actions** and wait for the build.
 
 ## First upload
 The ZIP's top level is the repository root: `project.godot` must end up at the top of your repository, not inside a folder.

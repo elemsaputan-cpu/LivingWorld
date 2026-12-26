@@ -1,5 +1,14 @@
 # Release Notes and Change Report
 
+## 0.2.0 - 26 December 2026 (world generation)
+- Generated 8 km world: 10 settlements, highways, local roads, streets, bridges, river, coast, mountain.
+- About 2,300 buildings with purpose data; enterable ground floors.
+- Streaming, detail levels, pooling, occluders, fog.
+- Map, road directions, travel speeds, location readout.
+- Smoke test extended. APK check for the world data file. Android version code 3.
+- **Removed:** no files. The test village is replaced in game by the generated world.
+- **Compatibility:** save/load, clock, licences and controls kept. Old saves respawn at Talisay.
+
 ## 0.1.1 - 26 December 2026 (audit)
 **Added:** THIRD_PARTY_NOTICES.md, AUDIT_REPORT.md, tools/validate_project.py. **Removed:** none. **Replaced/modified:** see FILE_MANIFEST.md. Save format unchanged (version 1). Android version code 2.
 

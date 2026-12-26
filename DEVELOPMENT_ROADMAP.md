@@ -2,7 +2,8 @@
 Each milestone needs a green CI build and a phone test before the next starts.
 
 1. **0.1 Foundation**: project, CI, APK installs, walk, save/load.
-2. **0.2 World and UI**: main menu, settings, proper joystick, day/night, one streamed village.
+2. **0.2 World generation**: streamed map, settlements, roads, buildings, map.
+2b. **0.2.x Polish**: performance on phone, main menu, settings, joystick, day/night.
 3. **0.3 Player life**: needs, money, inventory, home.
 4. **0.4 Residents**: households, schedules, simulation tiers.
 5. **0.5 Economy**: jobs, shops, goods, farms, industry.

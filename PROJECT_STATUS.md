@@ -1,12 +1,15 @@
 # Project Status
-Version 0.1.1 (audited foundation), 26 December 2026. Phase 1 is on hold until the CI build is green and the phone checklist passes. Engine: Godot 4.7.2 stable, GDScript.
+Version 0.2.0 (world generation), 26 December 2026. Engine: Godot 4.7.2.
 
-**State: written and statically checked. Not yet opened or run in Godot, and no APK built yet.** The first GitHub Actions run is the first real verification.
+- 0.1.1: CI build and full phone checklist **passed** (reported by the project owner).
+- 0.2.0: written and statically checked. **Not yet compiled or run.**
 
 | Area | State |
 |---|---|
-| Project, Android preset, CI workflow | Written, unrun |
-| Test block, walking, camera, touch controls | Placeholder, unrun |
-| Game clock, versioned save/load | Implemented, unrun |
-| Offline / LAN / online session | host, join, leave only; no UI, no replication |
-| NPCs, households, economy, businesses, transport, progression, audio | Not started |
+| Terrain, rivers, coast, mountain, roads, bridges | implemented, unrun |
+| 10 settlement types, zoning, building records | implemented, unrun |
+| Streaming, 3 detail levels, chunk pooling, occluders | implemented, performance unmeasured |
+| Enterable ground floors with furniture | implemented, unrun |
+| Route graph, map, directions | implemented, unrun |
+| Residents, economy, vehicles | not started (data slots only) |
+| Multiplayer | unchanged stub |

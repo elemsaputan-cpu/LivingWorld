@@ -23,8 +23,11 @@
 
 Folders marked "none" are created when their first file is written.
 
+## World generation (0.2.0)
+`world.json` -> WorldData (heights, roads) -> SettlementLayout (records) and RoadNetwork (routes) -> World streams pooled WorldChunk nodes. Records exist for the whole map at start-up, so simulation does not depend on loaded visuals. See WORLD_GUIDE.md.
+
 ## Entry point
-`scenes/main/main.tscn` runs `src/main/main.gd`, which builds world, HUD and player. Autoloads: GameClock, SaveManager, NetSession.
+`scenes/main/main.tscn` runs `src/main/main.gd`, which builds world, HUD, player and world UI. Autoloads: GameClock, SaveManager, NetSession.
 
 ## Save contract
 Files with damaged content fall back to `.bak`. Only sections of loaded nodes are written, so before world streaming is added, saves must merge or store unloaded regions. The single player uses the ID `player`; per-account IDs need a migration before multiplayer.

@@ -1,15 +1,21 @@
 # Known Issues
-1. Nothing has been compiled or run in Godot, or tried on a phone.
-2. Without the `DEBUG_KEYSTORE_BASE64` secret each build has a new signing key; updating requires uninstalling, **which deletes saves**.
-3. No autosave. Closing the app or pressing Android Back loses unsaved progress.
-4. HUD does not account for notches or rounded corners.
-5. No joystick graphic. Buttons may not respond while another finger is down.
-6. The licence text is long and may be slow to open the first time.
-7. INTERNET permission is off; Android networking is disabled until milestone 0.7.
-8. A save from a newer game version is not loaded and would be overwritten by Save.
-9. Checksums are verified only if the release provides SHA512-SUMS.txt; otherwise the run shows a warning. Actions are pinned to major tags, not commit hashes.
-10. Godot and templates are downloaded on every run.
-11. The Android SDK is free but under Google's proprietary licence, not open source. Godot's Android export requires it.
-12. No project licence chosen. Until you add one, others get no reuse rights.
-13. Package ID `org.livingworld.game` is a placeholder. Debug APK only; no Play Store AAB.
-14. Placeholder graphics, no audio. The editor may add `.uid`/`.import` files; commit them.
+## World
+1. Not compiled or run; frame rate, load time and memory are unmeasured.
+2. Chunks build on the main thread. Expect stutter when crossing chunk edges, especially driving in the city.
+3. Buildings appear and change detail visibly; settlements are hidden beyond about 700 m.
+4. Only ground floors can be entered; no stairs or usable doors. Furniture is not interactive.
+5. Drive is a speed mode, not a vehicle. Run/Drive are for testing travel.
+6. Navigation is a road graph; there is no off-road or indoor pathfinding.
+7. Occlusion culling likely gains little: only upper floors of tall buildings occlude.
+8. Homes and jobs are unbalanced between settlements (e.g. Talisay has few jobs).
+9. Layouts are grid-based; highways can leave gaps in street blocks, and streets may cross highways without a route node.
+10. Water is a flat plane; you float on it, with no swimming animation.
+11. The world file can change building IDs when edited.
+12. `src/world/test_world.gd` is no longer loaded; it is kept so nothing is removed silently.
+
+## General
+13. Without `DEBUG_KEYSTORE_BASE64`, installing a new APK needs an uninstall, which deletes saves.
+14. No autosave; Android Back loses unsaved progress. Travel mode and route are not saved.
+15. Saves from 0.1.x keep the clock but move the player to the new spawn.
+16. HUD ignores notches. Map and buttons respond to the first finger only.
+17. INTERNET permission off. Android SDK is free but not open source. No project licence chosen.
