@@ -1,10 +1,10 @@
-# File Manifest - 0.3.1
-Paths are relative to the repository root. Status compares with 0.3.0. Removed: none.
+# File Manifest - 0.3.2
+Paths are relative to the repository root. Status compares with 0.3.1. Removed: none.
 
 | Destination path | Status |
 |---|---|
 | `.gitattributes` | unchanged |
-| `.github/workflows/android-build.yml` | replaced (modified) |
+| `.github/workflows/android-build.yml` | unchanged |
 | `.gitignore` | unchanged |
 | `ANDROID_BUILD_GUIDE.md` | unchanged |
 | `ARCHITECTURE.md` | unchanged |
@@ -12,10 +12,10 @@ Paths are relative to the repository root. Status compares with 0.3.0. Removed: 
 | `DEVELOPMENT_ROADMAP.md` | unchanged |
 | `FILE_MANIFEST.md` | replaced (modified) |
 | `GITHUB_WORKFLOW_GUIDE.md` | unchanged |
-| `KNOWN_ISSUES.md` | replaced (modified) |
+| `KNOWN_ISSUES.md` | unchanged |
 | `MULTIPLAYER_GUIDE.md` | unchanged |
-| `NPC_AUDIT_REPORT.md` | added |
-| `POPULATION_GUIDE.md` | replaced (modified) |
+| `NPC_AUDIT_REPORT.md` | replaced (modified) |
+| `POPULATION_GUIDE.md` | unchanged |
 | `PROJECT_STATUS.md` | replaced (modified) |
 | `RELEASE_NOTES.md` | replaced (modified) |
 | `TESTING_REPORT.md` | replaced (modified) |
@@ -34,14 +34,14 @@ Paths are relative to the repository root. Status compares with 0.3.0. Removed: 
 | `src/persistence/save_manager.gd` | unchanged |
 | `src/player/player.gd` | unchanged |
 | `src/population/crowd.gd` | unchanged |
-| `src/population/generator.gd` | replaced (modified) |
-| `src/population/household.gd` | replaced (modified) |
-| `src/population/person.gd` | replaced (modified) |
+| `src/population/generator.gd` | unchanged |
+| `src/population/household.gd` | unchanged |
+| `src/population/person.gd` | unchanged |
 | `src/population/population.gd` | replaced (modified) |
-| `src/population/routine.gd` | replaced (modified) |
+| `src/population/routine.gd` | unchanged |
 | `src/population/travel.gd` | unchanged |
 | `src/ui/hud.gd` | unchanged |
-| `src/ui/people_ui.gd` | replaced (modified) |
+| `src/ui/people_ui.gd` | unchanged |
 | `src/ui/world_map.gd` | unchanged |
 | `src/ui/world_ui.gd` | unchanged |
 | `src/world/building_builder.gd` | unchanged |

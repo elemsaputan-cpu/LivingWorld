@@ -401,13 +401,22 @@ func _check_long_term(population: Node) -> void:
 	# A damaged save must not create duplicate or ghost residents.
 	var data: Dictionary = population.get_save_data().duplicate(true)
 	data["people"].append(data["people"][0])
-	data["people"][1]["spouse"] = "p999999"
+	# Damage one side of a partnership; the other side must restore it.
+	var wife := {}
+	for entry in data["people"]:
+		if entry["spouse"] != "":
+			wife = entry
+			break
+	var wife_id: String = wife["id"]
+	var partner_id: String = wife["spouse"]
+	wife["spouse"] = "p999999"
 	data["households"][0]["members"].append("p999999")
 	data["households"][1]["members"].append(data["households"][0]["members"][0])
 	var count: int = population.people.size()
 	population.apply_save_data(data)
 	population.after_load()
 	_check(population.people.size() == count, "duplicate save entries are merged")
+	_check(population.people[wife_id].spouse == partner_id, "one-sided partnership is restored")
 	_check_consistency(population)
 
 	for size in [30, 90]:

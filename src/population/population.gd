@@ -647,9 +647,28 @@ func _repair() -> void:
 			p.activity = "rest"
 		if p.activity == "travel" and record(p.from_location).is_empty():
 			p.activity = "rest"
+	_restore_two_way_links()
 	for id in households.keys():
 		if households[id].members.is_empty():
 			households.erase(id)
+
+
+## A relationship lost on one side is restored from the other. A claim on someone
+## who already has a different partner is dropped.
+func _restore_two_way_links() -> void:
+	for p in people.values():
+		if p.spouse != "":
+			var partner: Person = people[p.spouse]
+			if partner.spouse == "" and partner.id != p.id:
+				partner.spouse = p.id
+			elif partner.spouse != p.id or partner.id == p.id:
+				p.spouse = ""
+		for child_id in p.children:
+			if not people[child_id].parents.has(p.id):
+				people[child_id].parents.append(p.id)
+		for parent_id in p.parents:
+			if not people[parent_id].children.has(p.id):
+				people[parent_id].children.append(p.id)
 
 
 ## Called by SaveManager once every section, including buildings and the clock, is loaded.

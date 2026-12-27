@@ -1,3 +1,15 @@
+# Testing Report - 0.3.2
+
+## Actual CI result for 0.3.1 (Godot 4.7.2, log supplied by owner)
+The code compiled. All checks passed except one: household/family consistency after the damaged-save repair. The APK was therefore not exported.
+On the CI machine: 723 residents 0.31 ms per game minute (worst 1.7 ms); 1916 residents 0.99 ms (worst 6.2 ms); slowest chunk build 21 ms. These are not phone figures.
+
+## 0.3.2
+Static validator and ZIP comparison pass. The fix and its new test are **not yet run**.
+
+---
+Earlier report for reference:
+
 # Testing Report - 0.3.1
 
 ## Performed (no Godot available)

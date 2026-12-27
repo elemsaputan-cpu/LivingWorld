@@ -4,6 +4,9 @@ Done by the same assistant that wrote the code, so not truly independent. **No G
 ## Verdict: NOT PASSED YET
 It passes only when the CI tests are green and the phone checks succeed. Do not start the next phase before that.
 
+## Update: first CI run (0.3.1)
+The code compiled and all checks but one passed, including routines, two-week health, cleaning, debt and the money ledger. The failure was a real defect in save repair (one-sided partnership), fixed in 0.3.2 and awaiting a re-run.
+
 ## Method
 Code review, plus a Python copy of the decision rules run for up to 120 days (753 residents, fixed tiers, substitute random numbers and terrain). It approximates behaviour; it does not prove the GDScript works.
 

@@ -1,5 +1,9 @@
 # Release Notes and Change Report
 
+## 0.3.2 - 27 December 2026 (build fix)
+- Fixed: repairing a damaged save could leave a partnership recorded on one side only. Parent and child links are restored the same way.
+- **Added:** none. **Removed:** none. **Modified:** see FILE_MANIFEST.md. Saves unchanged. Android version code 7.
+
 ## 0.3.1 - 27 December 2026 (NPC audit)
 - Fixes listed in NPC_AUDIT_REPORT.md.
 - **Added:** NPC_AUDIT_REPORT.md. **Removed:** none. **Modified/replaced:** see FILE_MANIFEST.md.
