@@ -45,7 +45,7 @@ func _add_street(center: Vector2, radius: float, from: Vector2, to: Vector2, typ
 	if from.length() > radius or to.length() > radius:
 		return
 	# Keep streets off the river banks; highways and local roads provide the bridges.
-	if _data.river_distance(center + (from + to) * 0.5) < 80.0:
+	if minf(_data.river_distance(center + from), _data.river_distance(center + to)) < 90.0:
 		return
 	var a := center + from
 	var b := center + to
@@ -58,16 +58,19 @@ func _add_blocks(s: Dictionary, type: Dictionary) -> void:
 	var block := float(type["block"])
 	var count := floori(radius / block)
 	var cells: Array[Vector2] = []
+	var inner := block - float(type["street"]) - 4.0
+	# Distance from a block's centre to its corner. Whole blocks must be on flat ground.
+	var reach := inner * 0.71
 	for i in range(-count, count):
 		for j in range(-count, count):
 			var offset := Vector2(i + 0.5, j + 0.5) * block
-			if offset.length() > radius - block * 0.3:
+			if offset.length() + reach > radius:
 				continue
-			if _data.river_distance(center + offset) < block * 0.5 + 70.0:
+			if _data.river_distance(center + offset) < 90.0 + reach:
 				continue
 			cells.append(offset)
 	cells.sort_custom(_nearer_center)
-	# The central blocks guarantee every settlement has trade, homes and a service.
+	# Every settlement needs trade, homes and a public service.
 	var required := ["commercial", "residential", "public"]
 	if s["type"] == "farming":
 		required.append("farm")
@@ -75,12 +78,13 @@ func _add_blocks(s: Dictionary, type: Dictionary) -> void:
 		required.append("industrial")
 	for index in cells.size():
 		var zone := ""
-		if index < required.size():
-			zone = required[index]
+		# Essential blocks take the most central cells that no road cuts through.
+		if not required.is_empty() and _data.is_clear_of_roads(center + cells[index], reach + 2.0):
+			zone = required.pop_front()
 		else:
 			var ring := "core" if cells[index].length() < radius * 0.35 else "outer"
 			zone = _pick(type[ring])
-		_fill_block(s, type, center + cells[index], block - float(type["street"]) - 4.0, zone, index)
+		_fill_block(s, type, center + cells[index], inner, zone, index)
 
 
 static func _nearer_center(a: Vector2, b: Vector2) -> bool:
@@ -173,7 +177,8 @@ func _add(s: Dictionary, kind: String, at: Vector2, size: Vector3, door: int) ->
 			product = "public service"
 	building_count += 1
 	var record := {
-		"id": "%s:%d" % [s["id"], totals[s["id"]]["buildings"]],
+		# Position-based, so editing one road does not renumber other buildings.
+		"id": "%s:%d:%d" % [s["id"], roundi(at.x), roundi(at.y)],
 		"settlement": s["id"], "kind": kind,
 		"position": Vector3(at.x, s["elevation"], at.y), "size": size, "door": door,
 		"households": households, "jobs": jobs, "product": product,

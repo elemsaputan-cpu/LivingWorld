@@ -184,7 +184,8 @@ func _build_buildings(layout: Layout, material: Material, faces: PackedVector3Ar
 	var occluder_count := 0
 	for record in layout.buildings_in_chunk(key):
 		var at: Vector3 = record["position"]
-		var group := Vector2i(floori(at.x / 64.0), floori(at.z / 64.0))
+		# Split into blocks only up close; distant chunks use a single draw call.
+		var group := Vector2i(floori(at.x / 64.0), floori(at.z / 64.0)) if lod == 0 else Vector2i.ZERO
 		if not groups.has(group):
 			groups[group] = MeshBuilder.new()
 		Buildings.add(groups[group], record, lod)
@@ -202,6 +203,7 @@ func _build_buildings(layout: Layout, material: Material, faces: PackedVector3Ar
 			add_child(instance)
 			_blocks.append(instance)
 		_blocks[used].mesh = mesh.build(material)
+		_blocks[used].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lod == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		faces.append_array(mesh.faces)
 		used += 1
 

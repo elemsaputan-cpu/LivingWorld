@@ -8,10 +8,14 @@ const World := preload("res://src/world/world.gd")
 var world: World
 var player: Node3D
 var route := PackedVector3Array()
+var _timer := 0.0
 
 
-func _process(_delta: float) -> void:
-	if visible:
+## Redrawing thousands of road segments every frame is wasteful on a phone.
+func _process(delta: float) -> void:
+	_timer -= delta
+	if visible and _timer <= 0.0:
+		_timer = 0.25
 		queue_redraw()
 
 
@@ -20,7 +24,7 @@ func _draw() -> void:
 	var side := minf(size.x, size.y)
 	var area := Rect2((size - Vector2(side, side)) * 0.5, Vector2(side, side))
 	draw_rect(area, Color(0.25, 0.4, 0.22))
-	draw_rect(Rect2(area.position, Vector2(_to_map(Vector2(-3350, 0)).x - area.position.x, side)), Color(0.1, 0.35, 0.5))
+	draw_rect(Rect2(area.position, Vector2(_to_map(Vector2(world.data.coast_x, 0)).x - area.position.x, side)), Color(0.1, 0.35, 0.5))
 	var river := PackedVector2Array()
 	for p in world.data.river:
 		river.append(_to_map(p))
@@ -42,10 +46,15 @@ func _draw() -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
+		var chosen := ""
+		var best := 40.0
 		for s in world.data.settlements:
-			if _to_map(s["center"]).distance_to(event.position) < 40.0:
-				destination_chosen.emit(s["id"])
-				return
+			var gap: float = _to_map(s["center"]).distance_to(event.position)
+			if gap < best:
+				best = gap
+				chosen = s["id"]
+		if chosen != "":
+			destination_chosen.emit(chosen)
 
 
 func _to_map(p: Vector2) -> Vector2:

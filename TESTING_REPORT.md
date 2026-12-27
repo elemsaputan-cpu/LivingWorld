@@ -1,26 +1,27 @@
-# Testing Report - 0.2.0
+# Testing Report - 0.2.1
 
-## Previous version
-0.1.1: build, install and phone checklist passed (reported by owner).
+## Performed (no Godot available)
+| Check | Result |
+|---|---|
+| tools/validate_project.py | pass |
+| Python geometry mirror, 0.2.0 rules | 5 of 2345 buildings off ground; steepest road 35% |
+| Python geometry mirror, 0.2.1 rules | 0 of 2163 off ground; steepest road 12% |
+| Python: homes, shops, public building per settlement | civic and shop present in all ten |
+| Workflow shell syntax; ZIP against source | pass |
 
-## Performed for 0.2.0 (no Godot available here)
-- tools/validate_project.py: passes (references, brackets, indentation, world data cross-references).
-- Manual review of GDScript for type and layout errors.
-- A Python approximation of the layout rules (terrain noise omitted): every settlement has homes and jobs, about 2,350 buildings, no overlapping settlements, four road links cross the river. This is not a test of the GDScript.
-- ZIP integrity and contents compared with the source tree.
+The mirror uses substitute noise and is not a test of the GDScript.
 
-## Written for CI, not yet run
-All earlier smoke checks, plus: settlement types, homes/jobs, above water, road route to each, old-save migration, standing after streaming, full-detail chunk count, bridge deck, chunk pooling.
+## Written, runs in CI, not yet run
+Earlier smoke checks, plus: building footprints, unique IDs, homes/shops/public buildings, farm fields, factories, road grade, street junctions, detail level by distance, collision, occluders, chunk reuse, walking through a door, wall collision, occupancy, hiring, production, stock, save/load, client refusal (session).
 
 ## Not verified
-GDScript compilation, the APK, rendering, occlusion culling, performance, map and touch behaviour.
+Compilation, scene execution, APK, rendering, occlusion gain, Android performance and touch behaviour.
 
 ## Phone checklist
-1. Starts in Talisay on a street; no falling through ground.
-2. Enter a house and a shop; walls block you; the label names them.
-3. Map opens; choose Marisol City; directions appear and lead there (use Drive).
-4. Cross a river bridge.
-5. Visit the coast, Mataas and a farm.
-6. Save far from spawn, move, Load: you return and the ground is there.
-7. Note stutter, frame rate feel, heat and load time on your phone.
-8. Licences still opens.
+1. Starts on a street in Talisay; earlier features (save, load, licences, look, walk) work.
+2. Enter a house and a shop; labels show vacancies or jobs; walls block.
+3. Map: route to Mataas, use Drive; climb the mountain road.
+4. Route to Marisol; cross a bridge.
+5. Look for floating or sunken buildings near rivers.
+6. Record the on-screen FPS and slowest build time in Talisay and Marisol, walking and driving.
+7. Save far from spawn, restart, Load.

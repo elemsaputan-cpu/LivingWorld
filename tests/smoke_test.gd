@@ -95,10 +95,7 @@ func _check_world(main: Node) -> void:
 	var metro: Vector2 = data.settlement("marisol")["center"]
 	await _teleport(world, player, Vector3(metro.x, 9.2, metro.y))
 	_check(player.is_on_floor(), "stands in the metropolis after streaming")
-	for frame in 600:
-		if world.pending_chunks() == 0:
-			break
-		await get_tree().process_frame
+	await _settle(world)
 	var near := 0
 	for chunk in world.chunks.values():
 		if chunk.lod == 0:
@@ -117,13 +114,140 @@ func _check_world(main: Node) -> void:
 		await _teleport(world, player, deck + Vector3(0, 1.2, 0))
 		_check(player.position.y > deck.y, "bridge deck holds the player")
 
-	var created: int = world.chunks.size() + world.pool.size()
-	await _teleport(world, player, world.spawn_position())
+	await _check_placement(world)
+	await _check_streaming(world, player)
+	await _check_interior(world, player)
+	_check_services(world)
+	print("slowest chunk build on this machine: %d ms" % world.worst_build_ms)
+
+
+func _check_placement(world: Node3D) -> void:
+	var data = world.data
+	var ids := {}
+	var off_ground := 0
+	var kinds := {}
+	for list in world.layout.buildings_by_chunk.values():
+		for record in list:
+			ids[record["id"]] = int(ids.get(record["id"], 0)) + 1
+			var place: String = record["settlement"]
+			if not kinds.has(place):
+				kinds[place] = {}
+			kinds[place][record["kind"]] = true
+			var at: Vector3 = record["position"]
+			var half: Vector3 = record["size"] * 0.5
+			for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+				if absf(data.height_at(at.x + corner.x * half.x, at.z + corner.y * half.z) - at.y) > 0.25:
+					off_ground += 1
+					break
+	_check(off_ground == 0, "every building sits on flat ground (%d do not)" % off_ground)
+	_check(ids.values().max() == 1, "building ids are unique")
+	for s in data.settlements:
+		var found: Dictionary = kinds.get(s["id"], {})
+		_check(found.has("house") or found.has("apartment") or found.has("farmhouse"), "%s has a home" % s["id"])
+		_check(found.has("shop") or found.has("market"), "%s has a shop" % s["id"])
+		_check(found.has("school") or found.has("clinic") or found.has("town_hall") or found.has("market"), "%s has a public building" % s["id"])
+	_check(kinds["palayan"].has("field"), "farming community has fields")
+	_check(kinds["kalawang"].has("factory"), "industrial park has factories")
+	var steepest := 0.0
+	for seg in data.segments:
+		var a: Vector3 = seg["a"]
+		var b: Vector3 = seg["b"]
+		if seg["kind"] != "street":
+			steepest = maxf(steepest, absf(b.y - a.y) / maxf(Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z)), 0.01))
+	_check(steepest < 0.16, "steepest road grade is %.0f%%" % (steepest * 100.0))
+	_check(world.roads.junctions > 0, "highways join the streets they cross")
+	await get_tree().process_frame
+
+
+func _settle(world: Node3D) -> void:
 	for frame in 600:
 		if world.pending_chunks() == 0:
 			break
 		await get_tree().process_frame
-	_check(world.chunks.size() + world.pool.size() <= maxi(created, 121), "chunks are pooled, not accumulated")
+
+
+func _check_streaming(world: Node3D, player: CharacterBody3D) -> void:
+	var metro: Vector2 = world.data.settlement("marisol")["center"]
+	var counts: Array[int] = []
+	for trip in 2:
+		await _teleport(world, player, Vector3(metro.x + 200.0, 9.2, metro.y))
+		await _settle(world)
+		var here := Vector2i(1, 0)
+		var right_detail := true
+		var solid := true
+		var occluders := 0
+		for key in world.chunks:
+			var chunk = world.chunks[key]
+			var ring := maxi(absi(key.x - here.x), absi(key.y - here.y))
+			var expected := 0 if ring <= 1 else (1 if ring <= 3 else 2)
+			right_detail = right_detail and chunk.lod == expected
+			solid = solid and (chunk.lod != 0 or chunk._collider.shape != null)
+			for occluder in chunk._occluders:
+				if occluder.occluder != null:
+					occluders += 1
+		_check(right_detail, "detail level follows distance")
+		_check(solid, "near chunks have collision")
+		_check(occluders > 0, "city towers create occluders")
+		await _teleport(world, player, world.spawn_position())
+		await _settle(world)
+		counts.append(world.chunks.size() + world.pool.size())
+	_check(counts[0] == counts[1], "chunk nodes are reused on a repeat trip")
+
+
+## Walks through a real doorway and into the back wall using the movement input.
+func _check_interior(world: Node3D, player: CharacterBody3D) -> void:
+	var town: Vector2 = world.data.settlement("talisay")["center"]
+	var house := {}
+	for list in world.layout.buildings_by_chunk.values():
+		for record in list:
+			if record["settlement"] == "talisay" and record["kind"] == "house" and record["door"] == 1:
+				if house.is_empty() or Vector2(record["position"].x, record["position"].z).distance_to(town) < Vector2(house["position"].x, house["position"].z).distance_to(town):
+					house = record
+	_check(not house.is_empty(), "found a house to enter")
+	if house.is_empty():
+		return
+	var at: Vector3 = house["position"]
+	var half: Vector3 = house["size"] * 0.5
+	var start := Vector3(at.x, at.y + 1.2, at.z + half.z + 1.2)
+	player.apply_save_data({"position": [start.x, start.y, start.z], "yaw": 0.0, "world": 2})
+	await _settle(world)
+	for i in 30:
+		await get_tree().physics_frame
+	Input.action_press("ui_up")
+	for i in 90:
+		await get_tree().physics_frame
+	_check(world.building_at(player.position).get("id", "") == house["id"], "walked in through the door")
+	for i in 150:
+		await get_tree().physics_frame
+	Input.action_release("ui_up")
+	_check(player.position.z > at.z - half.z, "back wall blocks the player")
+
+
+func _check_services(world: Node3D) -> void:
+	var services = world.services
+	var home := ""
+	var factory := ""
+	for list in world.layout.buildings_by_chunk.values():
+		for record in list:
+			if record["kind"] == "house":
+				home = record["id"]
+			elif record["kind"] == "factory":
+				factory = record["id"]
+	_check(services.move_in(home, "family_a"), "household moves in")
+	_check(not services.move_in(home, "family_b"), "full home refuses another household")
+	_check(services.hire(factory, "worker_a"), "factory hires")
+	_check(not services.hire(factory, "worker_a"), "one job per worker")
+	GameClock.advance(60)
+	_check(services.stock(factory) == 1, "staffed factory produces")
+	_check(services.take_stock(factory, 5) == 1, "stock can be taken once")
+	services.add_stock(factory, 3)
+	_check(SaveManager.save_game(TEST_PATH), "building state saves")
+	services.apply_save_data({})
+	_check(SaveManager.load_game(TEST_PATH), "building state loads")
+	_check(services.vacancies(home) == 0 and services.stock(factory) == 3, "occupancy and stock restored")
+	services.apply_save_data({})
+	DirAccess.remove_absolute(TEST_PATH)
+	DirAccess.remove_absolute(TEST_PATH + ".bak")
 
 
 func _teleport(world: Node3D, player: CharacterBody3D, at: Vector3) -> void:

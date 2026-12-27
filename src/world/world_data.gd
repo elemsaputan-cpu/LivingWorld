@@ -5,6 +5,7 @@ const CHUNK_SIZE := 128.0
 const HALF_SIZE := 4096.0
 const PAD_BLEND := 200.0
 const ROAD_STEP := 16.0
+const MAX_GRADE := 0.12
 const ROAD_WIDTHS := {"highway": 14.0, "local": 9.0}
 
 var world_seed := 0
@@ -13,7 +14,7 @@ var types := {}
 var settlements: Array = []
 var river := PackedVector2Array()
 var segments: Array = []
-var _coast_x := -3350.0
+var coast_x := -3350.0
 var _mountain_center := Vector2.ZERO
 var _mountain_height := 0.0
 var _noise := FastNoiseLite.new()
@@ -29,7 +30,7 @@ func load_file(path: String) -> bool:
 	world_seed = int(parsed["seed"])
 	spawn_id = str(parsed["spawn"])
 	types = parsed["types"]
-	_coast_x = float(parsed["coast_x"])
+	coast_x = float(parsed["coast_x"])
 	_mountain_center = Vector2(float(parsed["mountain"]["x"]), float(parsed["mountain"]["z"]))
 	_mountain_height = float(parsed["mountain"]["height"])
 	_noise.seed = world_seed
@@ -119,7 +120,7 @@ func height_at(x: float, z: float) -> float:
 				best = gap
 				road_height = lerpf(a.y, b.y, start.distance_to(near) / maxf(start.distance_to(end), 0.01))
 		height = lerpf(height, road_height, 1.0 - smoothstep(0.0, 26.0, best))
-	var coast := _coast_x + sin(z * 0.004) * 60.0
+	var coast := coast_x + sin(z * 0.004) * 60.0
 	height = lerpf(-8.0, height, smoothstep(coast - 60.0, coast + 160.0, x))
 	var river_gap := river_distance(p)
 	if river_gap < 90.0:
@@ -176,9 +177,39 @@ func _add_road(road: Dictionary) -> void:
 		var inside := settlement_at(points[i])
 		if not inside.is_empty():
 			heights[i] = inside["elevation"]
+	_limit_grade(points, heights)
 	var kind: String = road["kind"]
 	for i in points.size() - 1:
 		add_segment(
 			Vector3(points[i].x, heights[i], points[i].y),
 			Vector3(points[i + 1].x, heights[i + 1], points[i + 1].y),
 			ROAD_WIDTHS[kind], kind)
+
+
+## Keeps climbs drivable. Points inside settlements stay at their pad height.
+func _limit_grade(points: PackedVector2Array, heights: PackedFloat32Array) -> void:
+	var adjustable: Array[bool] = []
+	for point in points:
+		adjustable.append(settlement_at(point).is_empty())
+	for sweep in 12:
+		for i in range(1, points.size() - 1):
+			if adjustable[i]:
+				var rise := MAX_GRADE * points[i].distance_to(points[i - 1])
+				heights[i] = clampf(heights[i], heights[i - 1] - rise, heights[i - 1] + rise)
+		for i in range(points.size() - 2, 0, -1):
+			if adjustable[i]:
+				var rise := MAX_GRADE * points[i].distance_to(points[i + 1])
+				heights[i] = clampf(heights[i], heights[i + 1] - rise, heights[i + 1] + rise)
+
+
+## True when no highway or local road comes within distance of p.
+func is_clear_of_roads(p: Vector2, distance: float) -> bool:
+	for seg in segments:
+		if seg["kind"] == "street":
+			continue
+		var a: Vector3 = seg["a"]
+		var b: Vector3 = seg["b"]
+		var near := Geometry2D.get_closest_point_to_segment(p, Vector2(a.x, a.z), Vector2(b.x, b.z))
+		if p.distance_to(near) - float(seg["width"]) * 0.5 < distance:
+			return false
+	return true

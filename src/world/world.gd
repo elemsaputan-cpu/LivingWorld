@@ -5,6 +5,7 @@ const WorldData := preload("res://src/world/world_data.gd")
 const Layout := preload("res://src/world/settlement_layout.gd")
 const RoadNetwork := preload("res://src/world/road_network.gd")
 const Chunk := preload("res://src/world/world_chunk.gd")
+const Services := preload("res://src/world/building_services.gd")
 const DATA_PATH := "res://data/world/world.json"
 const VIEW_RADIUS := 5
 const BUILD_BUDGET_MS := 6
@@ -12,6 +13,8 @@ const BUILD_BUDGET_MS := 6
 var data := WorldData.new()
 var layout := Layout.new()
 var roads := RoadNetwork.new()
+var services := Services.new()
+var worst_build_ms := 0
 var focus: Node3D
 var chunks := {}
 var pool: Array = []
@@ -25,6 +28,9 @@ func _ready() -> void:
 		return
 	layout.generate(data)
 	roads.build(data.segments)
+	services.name = "Services"
+	services.setup(layout.buildings_by_chunk)
+	add_child(services)
 	var solid := StandardMaterial3D.new()
 	solid.vertex_color_use_as_albedo = true
 	solid.vertex_color_is_srgb = true
@@ -123,7 +129,9 @@ func _build(key: Vector2i) -> void:
 		chunk = pool.pop_back()
 	chunk.visible = true
 	chunks[key] = chunk
+	var started := Time.get_ticks_msec()
 	chunk.build(data, layout, key, _lod_for(key), _materials)
+	worst_build_ms = maxi(worst_build_ms, Time.get_ticks_msec() - started)
 
 
 func _add_sky() -> void:

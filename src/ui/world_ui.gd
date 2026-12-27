@@ -61,10 +61,16 @@ func describe(at: Vector3) -> String:
 		lines.append("%s (%s): %d homes, %d jobs" % [here["name"], here["type"], total["households"], total["jobs"]])
 	var building := world.building_at(at)
 	if not building.is_empty():
-		var detail: String = "%d household(s)" % building["households"] if building["households"] > 0 else "%d jobs, %s" % [building["jobs"], building["product"]]
+		var id: String = building["id"]
+		var detail := ""
+		if building["households"] > 0:
+			detail = "%d of %d homes vacant" % [world.services.vacancies(id), building["households"]]
+		else:
+			detail = "%d of %d jobs open, %s, stock %d" % [world.services.open_jobs(id), building["jobs"], building["product"], world.services.stock(id)]
 		lines.append("At %s: %s" % [str(building["kind"]).replace("_", " "), detail])
 	if destination != "":
 		lines.append(_directions(at))
+	lines.append("FPS %d, slowest area build %d ms" % [Engine.get_frames_per_second(), world.worst_build_ms])
 	return "\n".join(lines)
 
 

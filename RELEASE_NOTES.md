@@ -1,5 +1,10 @@
 # Release Notes and Change Report
 
+## 0.2.1 - 27 December 2026 (world audit)
+- Fixes listed in WORLD_AUDIT_REPORT.md. Some buildings and streets move compared with 0.2.0.
+- **Added:** src/world/building_services.gd, WORLD_AUDIT_REPORT.md. **Removed:** none. **Modified/replaced:** see FILE_MANIFEST.md.
+- Saves remain compatible. Android version code 4.
+
 ## 0.2.0 - 26 December 2026 (world generation)
 - Generated 8 km world: 10 settlements, highways, local roads, streets, bridges, river, coast, mountain.
 - About 2,300 buildings with purpose data; enterable ground floors.
