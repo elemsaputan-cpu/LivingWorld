@@ -1,10 +1,13 @@
 extends Node
-## Composition root: builds the world, player and HUD and connects them.
+## Composition root: builds the world, player, HUD and residents and connects them.
 
 const World := preload("res://src/world/world.gd")
 const Player := preload("res://src/player/player.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const WorldUi := preload("res://src/ui/world_ui.gd")
+const Population := preload("res://src/population/population.gd")
+const Crowd := preload("res://src/population/crowd.gd")
+const PeopleUi := preload("res://src/ui/people_ui.gd")
 
 
 func _ready() -> void:
@@ -31,3 +34,19 @@ func _ready() -> void:
 	world_ui.hud = hud
 	world_ui.player = player
 	add_child(world_ui)
+
+	var population := Population.new()
+	population.name = "Population"
+	population.setup(world, player)
+	add_child(population)
+
+	var crowd := Crowd.new()
+	crowd.name = "Crowd"
+	crowd.population = population
+	add_child(crowd)
+
+	var people_ui := PeopleUi.new()
+	people_ui.name = "PeopleUi"
+	people_ui.hud = hud
+	people_ui.population = population
+	add_child(people_ui)

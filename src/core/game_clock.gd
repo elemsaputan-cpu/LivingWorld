@@ -1,9 +1,9 @@
 extends Node
-## Authoritative simulation time. One real second is one game minute.
+## Authoritative simulation time. Two real seconds are one game minute.
 
 signal minute_passed(total_minutes: int)
 
-const SECONDS_PER_GAME_MINUTE := 1.0
+const SECONDS_PER_GAME_MINUTE := 2.0
 const START_MINUTES := 8 * 60
 
 var total_minutes: int = START_MINUTES
@@ -28,6 +28,11 @@ func advance(minutes: int) -> void:
 	for i in minutes:
 		total_minutes += 1
 		minute_passed.emit(total_minutes)
+
+
+## Game minutes including the fraction, for smooth movement.
+func now_precise() -> float:
+	return total_minutes + _accumulator / SECONDS_PER_GAME_MINUTE
 
 
 func formatted() -> String:

@@ -15,7 +15,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
 
@@ -89,7 +89,7 @@ jobs:
       - name: Run smoke test
         run: |
           set -o pipefail
-          timeout 300 godot --headless --path . res://tests/smoke_test.tscn --fixed-fps 60 --quit-after 18000 2>&1 | tee test.log
+          timeout 900 godot --headless --path . res://tests/smoke_test.tscn --fixed-fps 60 --quit-after 18000 2>&1 | tee test.log
           grep -q "SMOKE TEST PASSED" test.log
           if grep -E "SCRIPT ERROR|Parse Error" test.log; then exit 1; fi
 

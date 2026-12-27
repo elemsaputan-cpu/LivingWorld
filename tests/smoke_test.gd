@@ -66,6 +66,8 @@ func _ready() -> void:
 	DirAccess.remove_absolute(TEST_PATH + ".bak")
 
 	await _check_world(main)
+	await _check_population(main)
+	_check_long_term(main.get_node("Population"))
 
 	if _failures == 0:
 		print("SMOKE TEST PASSED")
@@ -229,9 +231,10 @@ func _check_services(world: Node3D) -> void:
 	var factory := ""
 	for list in world.layout.buildings_by_chunk.values():
 		for record in list:
-			if record["kind"] == "house":
+			# Residents already live and work here, so pick unused buildings.
+			if record["kind"] == "house" and services.vacancies(record["id"]) == 1:
 				home = record["id"]
-			elif record["kind"] == "factory":
+			elif record["kind"] == "factory" and services.open_jobs(record["id"]) == record["jobs"]:
 				factory = record["id"]
 	_check(services.move_in(home, "family_a"), "household moves in")
 	_check(not services.move_in(home, "family_b"), "full home refuses another household")
@@ -248,6 +251,192 @@ func _check_services(world: Node3D) -> void:
 	services.apply_save_data({})
 	DirAccess.remove_absolute(TEST_PATH)
 	DirAccess.remove_absolute(TEST_PATH + ".bak")
+
+
+func _check_population(main: Node) -> void:
+	var world: Node3D = main.get_node("World")
+	var player: CharacterBody3D = main.get_node("Player")
+	var population = main.get_node("Population")
+	var crowd = main.get_node("Crowd")
+	# Start from a known morning; the earlier checks changed services and the clock.
+	GameClock.apply_save_data({"total_minutes": 1440 + 360})
+	for p in population.people.values():
+		p.updated = GameClock.total_minutes
+	population.after_load()
+
+	var settled := {}
+	var employed := 0
+	var adults := 0
+	var links_ok := true
+	for h in population.households.values():
+		settled[h.settlement] = true
+		links_ok = links_ok and not population.record(h.home).is_empty()
+		for id in h.members:
+			links_ok = links_ok and population.people[id].household == h.id
+	for p in population.people.values():
+		links_ok = links_ok and p.first_name != "" and p.age > 0.0
+		for child in p.children:
+			links_ok = links_ok and population.people[child].parents.has(p.id)
+		if p.stage() == "adult":
+			adults += 1
+			employed += 1 if p.job != "" else 0
+	_check(population.people.size() > 450, "%d individual residents" % population.people.size())
+	_check(settled.size() == 10, "every settlement has households")
+	_check(links_ok, "homes, households and family links agree")
+	_check(employed > adults * 0.7, "%d of %d adults employed" % [employed, adults])
+
+	var home: Dictionary = population.record(population.households.values()[60].home)
+	await _teleport(world, player, Vector3(home["position"].x, home["position"].y + 1.2, home["position"].z))
+	population.retier()
+	_check(population.tier_count(0) > 0 and population.tier_count(2) > 0, "full and statistical levels in use")
+	for i in 60:
+		await get_tree().process_frame
+	_check(not crowd.shown.is_empty(), "nearby residents appear on screen")
+
+	var started := Time.get_ticks_usec()
+	GameClock.advance(300)  # to 11:00
+	var at_work := 0
+	for p in population.people.values():
+		if p.activity == "work":
+			at_work += 1
+	_check(at_work > employed * 0.3, "%d residents working late morning" % at_work)
+	GameClock.advance(900)  # to 02:00
+	var asleep := 0
+	for p in population.people.values():
+		if p.activity == "sleep":
+			asleep += 1
+	_check(asleep > population.people.size() * 0.7, "%d residents asleep at night" % asleep)
+	GameClock.advance(2880)
+	var per_minute := (Time.get_ticks_usec() - started) / 4080.0 / 1000.0
+	print("population cost per game minute on this machine: %.2f ms" % per_minute)
+	_check(per_minute < 20.0, "simulation cost stays low")
+
+	var fed := 0.0
+	var bounded := true
+	var memories := 0
+	for p in population.people.values():
+		fed += p.hunger
+		memories += p.history.size()
+		for need in [p.hunger, p.thirst, p.energy, p.hygiene, p.fun, p.health]:
+			bounded = bounded and need >= 0.0 and need <= 100.0
+	_check(bounded, "needs stay within 0 to 100")
+	_check(fed / population.people.size() > 40.0, "residents keep themselves fed")
+	_check(population.counters["meals_bought"] > 0, "food was bought")
+	_check(population.counters["wages_paid"] > 0.0, "wages were paid")
+	_check(population.counters["trips"] > 0, "residents travelled")
+	_check(population.counters["friendships"] > 0, "friendships formed")
+	_check(memories > 0, "life histories recorded")
+
+	var traveller = population.people.values()[0]
+	var from: Dictionary = population.record(population.households[traveller.household].home)
+	var work: Dictionary = {}
+	for p in population.people.values():
+		if p.job != "" and population.households[p.household].home == from["id"]:
+			work = population.record(p.job)
+	if not work.is_empty():
+		var path: PackedVector3Array = load("res://src/population/travel.gd").build(world, from, work)
+		_check(path.size() >= 5 and path[path.size() - 1].is_equal_approx(work["position"]), "commute route ends at work")
+
+	var subject = population.people.values()[0]
+	var subject_id: String = subject.id
+	subject.remember(1, "test memory")
+	var expected: Dictionary = subject.to_data()
+	var money: float = population.households[subject.household].money
+	_check(SaveManager.save_game(TEST_PATH), "population saves")
+	GameClock.advance(120)
+	subject.first_name = "Changed"
+	population.households[subject.household].money = -1.0
+	_check(SaveManager.load_game(TEST_PATH), "population loads")
+	var restored = population.people[subject_id]
+	var same := true
+	for field in ["first_name", "last_name", "household", "job", "spouse", "history", "education"]:
+		same = same and restored.get(field) == expected[field]
+	_check(same, "identity, job, relations and history persist")
+	_check(is_equal_approx(population.households[restored.household].money, money), "household money persists")
+	DirAccess.remove_absolute(TEST_PATH)
+	DirAccess.remove_absolute(TEST_PATH + ".bak")
+
+
+## Watches three days and checks each worker actually lived a routine.
+func _check_long_term(population: Node) -> void:
+	var seen := {}
+	for step in 432:
+		GameClock.advance(10)
+		for p in population.people.values():
+			if not seen.has(p.id):
+				seen[p.id] = {}
+			var home: String = population.households[p.household].home
+			var where := "@home" if p.location == home else ("@job" if p.location == p.job else "")
+			seen[p.id][p.activity + where] = true
+	var workers := 0
+	var routines := 0
+	for p in population.people.values():
+		if p.stage() == "adult" and p.job != "" and p.health >= 30.0:
+			workers += 1
+			var diary: Dictionary = seen[p.id]
+			if diary.has("sleep@home") and diary.has("work@job") and p.hunger > 10.0:
+				routines += 1
+	_check(routines > workers * 0.9, "%d of %d workers slept at home and worked at their job" % [routines, workers])
+
+	GameClock.advance(1440 * 14)
+	var sick := 0
+	var dirty := 0.0
+	var debtors := 0
+	for p in population.people.values():
+		sick += 1 if p.health < 30.0 else 0
+	for h in population.households.values():
+		dirty += h.cleanliness
+		debtors += 1 if h.money < 0.0 else 0
+	_check(sick < population.people.size() * 0.05, "%d residents sick after two weeks" % sick)
+	_check(dirty / population.households.size() > 30.0, "homes are still being cleaned")
+	_check(debtors < population.households.size() * 0.3, "%d households in debt" % debtors)
+	_check(absf(population.ledger_error()) < 5.0, "money ledger balances (error %.2f)" % population.ledger_error())
+	_check_consistency(population)
+
+	var oldest := GameClock.total_minutes
+	for p in population.people.values():
+		oldest = mini(oldest, p.updated)
+	_check(GameClock.total_minutes - oldest <= 120, "no resident is left without updates")
+
+	# A damaged save must not create duplicate or ghost residents.
+	var data: Dictionary = population.get_save_data().duplicate(true)
+	data["people"].append(data["people"][0])
+	data["people"][1]["spouse"] = "p999999"
+	data["households"][0]["members"].append("p999999")
+	data["households"][1]["members"].append(data["households"][0]["members"][0])
+	var count: int = population.people.size()
+	population.apply_save_data(data)
+	population.after_load()
+	_check(population.people.size() == count, "duplicate save entries are merged")
+	_check_consistency(population)
+
+	for size in [30, 90]:
+		population.rebuild(size)
+		population.worst_minute_usec = 0
+		var started := Time.get_ticks_usec()
+		GameClock.advance(720)
+		var cost := (Time.get_ticks_usec() - started) / 720.0 / 1000.0
+		print("scale %d households: %d residents, %.2f ms per game minute, worst %.1f ms" % [size, population.people.size(), cost, population.worst_minute_usec / 1000.0])
+		_check(cost < 40.0, "cost stays acceptable at %d residents" % population.people.size())
+		_check_consistency(population)
+	population.rebuild(30)
+
+
+func _check_consistency(population: Node) -> void:
+	var listed := {}
+	var sound := true
+	for h in population.households.values():
+		for id in h.members:
+			listed[id] = int(listed.get(id, 0)) + 1
+			sound = sound and population.people.has(id) and population.people[id].household == h.id
+	for p in population.people.values():
+		sound = sound and int(listed.get(p.id, 0)) == 1
+		sound = sound and (p.spouse == "" or population.people[p.spouse].spouse == p.id)
+		for child in p.children:
+			sound = sound and population.people[child].parents.has(p.id)
+		if p.job != "":
+			sound = sound and population.world.services.is_employed_at(p.id, p.job)
+	_check(sound, "each resident is in one household, with matching family and job records")
 
 
 func _teleport(world: Node3D, player: CharacterBody3D, at: Vector3) -> void:

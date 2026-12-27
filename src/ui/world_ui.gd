@@ -22,6 +22,7 @@ func _ready() -> void:
 	map.world = world
 	map.player = player
 	map.visible = false
+	map.add_to_group("hud_panels")
 	hud.add_child(map)
 	map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	map.offset_top = Hud.TOP_BAR_HEIGHT
@@ -109,9 +110,7 @@ func _directions(at: Vector3) -> String:
 
 
 func _toggle_map() -> void:
-	map.visible = not map.visible
-	hud.close_licences()
-	hud.panel_open = map.visible
+	hud.toggle_panel(map)
 
 
 func _cycle_speed() -> void:

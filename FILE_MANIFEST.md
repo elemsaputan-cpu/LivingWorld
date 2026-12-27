@@ -1,5 +1,5 @@
-# File Manifest - 0.2.1
-Paths are relative to the repository root. Status compares with 0.2.0. Removed: none.
+# File Manifest - 0.3.1
+Paths are relative to the repository root. Status compares with 0.3.0. Removed: none.
 
 | Destination path | Status |
 |---|---|
@@ -14,13 +14,15 @@ Paths are relative to the repository root. Status compares with 0.2.0. Removed: 
 | `GITHUB_WORKFLOW_GUIDE.md` | unchanged |
 | `KNOWN_ISSUES.md` | replaced (modified) |
 | `MULTIPLAYER_GUIDE.md` | unchanged |
+| `NPC_AUDIT_REPORT.md` | added |
+| `POPULATION_GUIDE.md` | replaced (modified) |
 | `PROJECT_STATUS.md` | replaced (modified) |
 | `RELEASE_NOTES.md` | replaced (modified) |
 | `TESTING_REPORT.md` | replaced (modified) |
 | `THIRD_PARTY_NOTICES.md` | unchanged |
 | `UPLOAD_INSTRUCTIONS.md` | replaced (modified) |
-| `WORLD_AUDIT_REPORT.md` | added |
-| `WORLD_GUIDE.md` | replaced (modified) |
+| `WORLD_AUDIT_REPORT.md` | unchanged |
+| `WORLD_GUIDE.md` | unchanged |
 | `data/world/world.json` | unchanged |
 | `export_presets.cfg` | replaced (modified) |
 | `icon.svg` | unchanged |
@@ -31,18 +33,26 @@ Paths are relative to the repository root. Status compares with 0.2.0. Removed: 
 | `src/net/net_session.gd` | unchanged |
 | `src/persistence/save_manager.gd` | unchanged |
 | `src/player/player.gd` | unchanged |
+| `src/population/crowd.gd` | unchanged |
+| `src/population/generator.gd` | replaced (modified) |
+| `src/population/household.gd` | replaced (modified) |
+| `src/population/person.gd` | replaced (modified) |
+| `src/population/population.gd` | replaced (modified) |
+| `src/population/routine.gd` | replaced (modified) |
+| `src/population/travel.gd` | unchanged |
 | `src/ui/hud.gd` | unchanged |
-| `src/ui/world_map.gd` | replaced (modified) |
-| `src/ui/world_ui.gd` | replaced (modified) |
+| `src/ui/people_ui.gd` | replaced (modified) |
+| `src/ui/world_map.gd` | unchanged |
+| `src/ui/world_ui.gd` | unchanged |
 | `src/world/building_builder.gd` | unchanged |
-| `src/world/building_services.gd` | added |
+| `src/world/building_services.gd` | unchanged |
 | `src/world/mesh_builder.gd` | unchanged |
-| `src/world/road_network.gd` | replaced (modified) |
-| `src/world/settlement_layout.gd` | replaced (modified) |
+| `src/world/road_network.gd` | unchanged |
+| `src/world/settlement_layout.gd` | unchanged |
 | `src/world/test_world.gd` | unchanged |
-| `src/world/world.gd` | replaced (modified) |
-| `src/world/world_chunk.gd` | replaced (modified) |
-| `src/world/world_data.gd` | replaced (modified) |
+| `src/world/world.gd` | unchanged |
+| `src/world/world_chunk.gd` | unchanged |
+| `src/world/world_data.gd` | unchanged |
 | `tests/smoke_test.gd` | replaced (modified) |
 | `tests/smoke_test.tscn` | unchanged |
 | `tools/validate_project.py` | unchanged |

@@ -1,11 +1,11 @@
 # Upload Instructions
 
-## Updating to 0.2.1 (from 0.1.1 or 0.2.0)
+## Updating to 0.3.1 (from 0.2.1 or 0.3.0)
 1. Extract the ZIP. On a computer, show hidden files.
 2. In your repository: **Add file -> Upload files**. Drag in **everything inside** the extracted folder, keeping folders.
 3. Commit to `main`. Same-named files are replaced; delete nothing.
-4. Confirm `src/world/building_services.gd` and `data/world/world.json` exist on GitHub, and the workflow contains `--quit-after 18000`. If it does not, edit the workflow on GitHub and paste in the new contents.
-5. Open **Actions**. Green means the scene tests ran and passed. If red, copy the failing step's log, especially lines with `FAIL`, `SCRIPT ERROR` or `Parse Error`.
+4. Confirm `src/population/` has 7 files and the workflow contains `timeout 900`. If not, edit the workflow on GitHub and paste in the new contents.
+5. Open **Actions**. The build now takes longer. If red, send the log lines containing `FAIL`, `SCRIPT ERROR`, `Parse Error` or `scale`.
 
 ## First upload
 The ZIP's top level is the repository root: `project.godot` must end up at the top of your repository, not inside a folder.

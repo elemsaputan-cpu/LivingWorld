@@ -43,6 +43,10 @@ func load_game(path: String = DEFAULT_PATH) -> bool:
 		var data: Variant = sections.get(node.save_id())
 		if data is Dictionary:
 			node.apply_save_data(data)
+	# Systems that depend on several sections reconnect them afterwards.
+	for node in get_tree().get_nodes_in_group("persist"):
+		if node.has_method("after_load"):
+			node.after_load()
 	return true
 
 

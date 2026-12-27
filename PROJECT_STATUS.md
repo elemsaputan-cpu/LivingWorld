@@ -1,15 +1,13 @@
 # Project Status
-Version 0.2.1 (world audit), 27 December 2026. World generation has **not passed verification**. Engine: Godot 4.7.2.
+Version 0.3.1 (NPC audit), 27 December 2026. The NPC system has **not passed verification**. Engine: Godot 4.7.2.
 
-- 0.1.1: CI build and full phone checklist **passed** (reported by the project owner).
-- 0.2.1: written and statically checked. **Not yet compiled or run.**
+- 0.2.1: build and full phone checklist **passed** (reported by owner): 79-87 FPS, slowest area build 77 ms in Marisol City and Talisay.
+- 0.3.1: written, statically checked, rules mirrored in Python. **Not yet compiled or run.**
 
 | Area | State |
 |---|---|
-| Terrain, rivers, coast, mountain, roads, bridges | implemented, unrun |
-| 10 settlement types, zoning, building records | implemented, unrun |
-| Streaming, 3 detail levels, chunk pooling, occluders | implemented, performance unmeasured |
-| Enterable ground floors with furniture | implemented, unrun |
-| Route graph, map, directions | implemented, unrun |
-| Residents, economy, vehicles | not started; building services exist, unused |
-| Multiplayer | unchanged stub |
+| World generation | verified on phone at 0.2.1 |
+| Residents, routines, 3 levels, persistence | implemented, unrun |
+| Jobs, wages, food supply, households | basic, unrun |
+| Vehicles, traffic, full economy, player interaction with residents | not started |
+| Multiplayer | unchanged stub; residents are not replicated |

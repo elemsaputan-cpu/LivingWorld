@@ -78,6 +78,19 @@ func add_button(text: String, action: Callable) -> Button:
 	return button
 
 
+## Shows one full-screen panel at a time, or closes it if already open.
+func toggle_panel(panel: Control) -> void:
+	var opening := not panel.visible
+	close_licences()
+	for other in get_tree().get_nodes_in_group("hud_panels"):
+		other.visible = false
+	panel.visible = opening
+	panel_open = opening
+	_move_finger = -1
+	_look_finger = -1
+	move_vector = Vector2.ZERO
+
+
 func close_licences() -> void:
 	if _licence_panel != null:
 		_licence_panel.visible = false

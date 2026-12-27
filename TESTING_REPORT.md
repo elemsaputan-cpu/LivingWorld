@@ -1,27 +1,24 @@
-# Testing Report - 0.2.1
+# Testing Report - 0.3.1
 
 ## Performed (no Godot available)
 | Check | Result |
 |---|---|
-| tools/validate_project.py | pass |
-| Python geometry mirror, 0.2.0 rules | 5 of 2345 buildings off ground; steepest road 35% |
-| Python geometry mirror, 0.2.1 rules | 0 of 2163 off ground; steepest road 12% |
-| Python: homes, shops, public building per settlement | civic and shop present in all ten |
-| Workflow shell syntax; ZIP against source | pass |
+| tools/validate_project.py, ZIP against source | pass |
+| Python mirror, 0.3.0 rules, 120 days | 174/552 far residents sick; cleanliness 0; update gap 932 min |
+| Python mirror, 0.3.1 rules, 120 days | none of 552 sick; cleanliness about 50; gap 60 min; ledger error 0.00 |
+| Python mirror, 0.3.1 routine watch after 60 days | 461/461 workers slept at home, ate and worked |
 
-The mirror uses substitute noise and is not a test of the GDScript.
+The mirror is a separate reimplementation, not a test of the game code.
 
-## Written, runs in CI, not yet run
-Earlier smoke checks, plus: building footprints, unique IDs, homes/shops/public buildings, farm fields, factories, road grade, street junctions, detail level by distance, collision, occluders, chunk reuse, walking through a door, wall collision, occupancy, hiring, production, stock, save/load, client refusal (session).
+## Written for CI, not yet run
+All earlier tests, plus: three-day routine watch, two-week health, cleaning and debt, money ledger, household/family/job consistency, no stale residents, damaged-save repair, timing at two population sizes.
 
 ## Not verified
-Compilation, scene execution, APK, rendering, occlusion gain, Android performance and touch behaviour.
+Compilation, scene execution, APK, phone performance, memory, save size and visual behaviour.
 
 ## Phone checklist
-1. Starts on a street in Talisay; earlier features (save, load, licences, look, walk) work.
-2. Enter a house and a shop; labels show vacancies or jobs; walls block.
-3. Map: route to Mataas, use Drive; climb the mountain road.
-4. Route to Marisol; cross a bridge.
-5. Look for floating or sunken buildings near rivers.
-6. Record the on-screen FPS and slowest build time in Talisay and Marisol, walking and driving.
-7. Save far from spawn, restart, Load.
+1. Earlier features work; a 0.3.0 save loads.
+2. Follow one worker with People and Skip 1 hour: leaves home before the shift, works, eats, returns, sleeps.
+3. A young child stays at home.
+4. Save, close, reopen, Load: same name, job, money and friends.
+5. Note FPS, startup time, "Slowest population minute" and pauses.

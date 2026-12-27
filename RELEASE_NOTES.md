@@ -1,5 +1,17 @@
 # Release Notes and Change Report
 
+## 0.3.1 - 27 December 2026 (NPC audit)
+- Fixes listed in NPC_AUDIT_REPORT.md.
+- **Added:** NPC_AUDIT_REPORT.md. **Removed:** none. **Modified/replaced:** see FILE_MANIFEST.md.
+- 0.3.0 saves load; the money ledger starts from the loaded balances. Android version code 6.
+- CI: longer time limits for long-term and scale tests.
+
+## 0.3.0 - 27 December 2026 (population)
+- **Added:** src/population/ (7 scripts), src/ui/people_ui.gd, POPULATION_GUIDE.md. **Removed:** none. **Modified:** see FILE_MANIFEST.md.
+- Changed behaviour: game time runs at half speed (2 s per game minute) so walking looks plausible; People button added.
+- Small extensions: building services can release jobs; saves run a reconnect step; one full-screen panel at a time.
+- Saves from 0.2.x load and keep position, clock and building state; residents start fresh. Android version code 5.
+
 ## 0.2.1 - 27 December 2026 (world audit)
 - Fixes listed in WORLD_AUDIT_REPORT.md. Some buildings and streets move compared with 0.2.0.
 - **Added:** src/world/building_services.gd, WORLD_AUDIT_REPORT.md. **Removed:** none. **Modified/replaced:** see FILE_MANIFEST.md.

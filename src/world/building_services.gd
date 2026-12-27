@@ -1,7 +1,6 @@
 extends Node
 ## Runtime use of building records: homes, employment, production and stock.
-## Only buildings that have been used are stored. Nothing calls this during play
-## yet; residents and the economy will.
+## Only buildings that have been used are stored.
 
 const PRODUCERS := ["factory", "barn", "field"]
 const STOCK_LIMIT := 500
@@ -54,6 +53,16 @@ func hire(id: String, worker: String) -> bool:
 	_entry(id)["workers"].append(worker)
 	_job_of[worker] = id
 	return true
+
+
+func is_employed_at(worker: String, id: String) -> bool:
+	return _job_of.get(worker, "") == id
+
+
+func quit(worker: String) -> void:
+	if NetSession.is_authority() and _job_of.has(worker):
+		_list(_job_of[worker], "workers").erase(worker)
+		_job_of.erase(worker)
 
 
 func add_stock(id: String, amount: int) -> void:

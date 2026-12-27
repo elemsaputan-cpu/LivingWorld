@@ -26,6 +26,9 @@ Folders marked "none" are created when their first file is written.
 ## World generation (0.2.0)
 `world.json` -> WorldData (heights, roads) -> SettlementLayout (records) and RoadNetwork (routes) -> World streams pooled WorldChunk nodes. Records exist for the whole map at start-up, so simulation does not depend on loaded visuals. See WORLD_GUIDE.md.
 
+## Population (0.3.0)
+`src/population` owns residents as plain data; crowd.gd only draws nearby ones. It uses BuildingServices for homes, jobs and stock, RoadNetwork for trips and GameClock for time. This folder replaces the planned `src/npc` and `src/simulation`; economy logic lives there until it warrants `src/economy`.
+
 ## Entry point
 `scenes/main/main.tscn` runs `src/main/main.gd`, which builds world, HUD, player and world UI. Autoloads: GameClock, SaveManager, NetSession.
 
