@@ -68,6 +68,8 @@ func _ready() -> void:
 	await _check_world(main)
 	await _check_population(main)
 	_check_long_term(main.get_node("Population"))
+	_check_economy(main)
+	_check_integrity(main)
 
 	if _failures == 0:
 		print("SMOKE TEST PASSED")
@@ -241,6 +243,10 @@ func _check_services(world: Node3D) -> void:
 	_check(services.hire(factory, "worker_a"), "factory hires")
 	_check(not services.hire(factory, "worker_a"), "one job per worker")
 	GameClock.advance(60)
+	_check(services.stock(factory) == 0, "no free output while the economy runs production")
+	services.managed = false
+	GameClock.advance(60)
+	services.managed = true
 	_check(services.stock(factory) == 1, "staffed factory produces")
 	_check(services.take_stock(factory, 5) == 1, "stock can be taken once")
 	services.add_stock(factory, 3)
@@ -446,6 +452,247 @@ func _check_consistency(population: Node) -> void:
 		if p.job != "":
 			sound = sound and population.world.services.is_employed_at(p.id, p.job)
 	_check(sound, "each resident is in one household, with matching family and job records")
+
+
+func _check_economy(main: Node) -> void:
+	var population = main.get_node("Population")
+	var economy = main.get_node("Economy")
+	var world: Node3D = main.get_node("World")
+	var player: CharacterBody3D = main.get_node("Player")
+	GameClock.apply_save_data({"total_minutes": 1440 * 2 + 420})
+	population.rebuild(30)
+	var books = economy.ledger
+	_check(books.audit(), "books balance at the start")
+
+	_check(economy.deposit(200) and economy.withdraw(100), "deposit and withdraw")
+	_check(books.balance("player:wallet") == 900 and books.balance("player:bank") == 4100, "balances are exact")
+	_check(not economy.deposit(100000), "overdraft refused")
+	_check(not economy.deposit(-50), "negative amount refused")
+	var household: String = "hh:" + population.households.keys()[0]
+	_check(not economy.request_transfer("player", household, "player:wallet", 10), "cannot take another account's money")
+	_check(books.transfer("player:wallet", household, 10, "test", "once"), "keyed payment succeeds")
+	_check(not books.transfer("player:wallet", household, 10, "test", "once"), "duplicate payment refused")
+	_check(economy.borrow("player:wallet", 1000) and economy.repay("player:wallet", 400), "loan and repayment")
+	_check(int(economy.loans["player:wallet"]) == 600, "loan balance is exact")
+	_check(not economy.borrow("player:wallet", 20000), "loan limit enforced")
+
+	var shop := ""
+	for b in economy.businesses.values():
+		if b.type == "shop":
+			shop = b.id
+	_check(shop != "", "shops are trading")
+	var shop_stock: int = economy.businesses[shop].food
+	books.transfer("world", "player:wallet", 100000, "test funds")
+	var bought: int = economy.shop_for_player(shop, "food", 3)
+	_check(bought == 3 and economy.player_food == 3 and economy.businesses[shop].food == shop_stock - 3, "buying reduces stock")
+	_check(not economy.set_price(shop, "food", 50), "cannot price a business you do not own")
+	_check(economy.buy_business(shop), "player buys a shop")
+	_check(economy.set_price(shop, "food", 55) and economy.businesses[shop].price_food == 55, "owner sets prices")
+	_check(economy.request_transfer("player", "biz:" + shop, "player:wallet", 100), "owner draws cash")
+	var had: int = economy.staff(shop)
+	if had > 0:
+		_check(economy.manage_staff(shop, false) and economy.staff(shop) == had - 1, "owner dismisses a worker")
+	if world.services.open_jobs(shop) > 0:
+		var before_hire: int = economy.staff(shop)
+		var hired: bool = economy.manage_staff(shop, true)
+		_check(economy.staff(shop) == before_hire + (1 if hired else 0), "owner hiring is recorded")
+
+	var job := ""
+	for id in economy.listings(player.position, 40):
+		var kind: String = world.services.record(id)["kind"]
+		if kind in ["office", "warehouse", "factory", "shop"]:
+			job = id
+			break
+	_check(job != "", "job listings available")
+	var reply: String = economy.apply_for_job(job)
+	_check(economy.player_job == job, "application accepted: " + reply)
+	player.position = world.services.record(job)["position"] + Vector3(0, 1.2, 0)
+	var wages_before: int = books.total("wages")
+	var wallet_before: int = books.balance("player:wallet")
+	GameClock.advance(1440)
+	_check(books.balance("player:wallet") > wallet_before, "salary received")
+	_check(books.total("wages") > wages_before, "wages recorded")
+	var paid: int = books.balance("player:wallet")
+	var last: int = economy.last_closed
+	economy.close_day(last)
+	_check(books.balance("player:wallet") == paid, "a day cannot be closed twice")
+	economy.resign()
+	_check(economy.player_job == "", "player resigns")
+
+	var clean := true
+	for week in 5:
+		GameClock.advance(1440 * 7)
+		clean = clean and books.audit()
+		for b in economy.businesses.values():
+			clean = clean and b.food >= 0 and b.goods >= 0 and b.price_food >= 10 and b.price_food <= 120
+			clean = clean and world.services.stock(b.id) >= 0
+		var cash := 0
+		for h in population.households.values():
+			cash += books.balance("hh:" + h.id) + books.balance("sav:" + h.id)
+		print("week %d: unemployment %.0f%%, businesses %d, household money %d, loans %d, layoffs %d" % [week + 1, economy.unemployment() * 100.0, economy.businesses.size(), cash, economy.loans.size(), population.counters["layoffs"]])
+	_check(clean, "five weeks: balanced books, no negative stock, sane prices")
+	_check(economy.unemployment() < 0.3, "employment holds up")
+	_check(economy.loans.size() < population.households.size() * 0.3, "most households avoid debt")
+	for kind in ["wages", "sale", "town sales", "wholesale", "transport", "import", "services", "rent", "utilities", "income tax", "sales tax", "profit tax"]:
+		_check(books.total(kind) > 0, "money flowed as " + kind)
+	var profitable := 0
+	for b in economy.businesses.values():
+		profitable += 1 if not b.profits.is_empty() and b.profits[-1] > 0 else 0
+	_check(profitable > 0, "%d businesses made a profit" % profitable)
+
+	var sequence: int = books.sequence
+	var wallet: int = books.balance("player:wallet")
+	var shop_cash: int = books.balance("biz:" + shop)
+	_check(SaveManager.save_game(TEST_PATH), "economy saves")
+	GameClock.advance(1440)
+	_check(SaveManager.load_game(TEST_PATH), "economy loads")
+	_check(books.sequence == sequence and books.balance("player:wallet") == wallet and books.balance("biz:" + shop) == shop_cash, "balances and records restored")
+	_check(economy.businesses[shop].owner == "player" and int(economy.loans["player:wallet"]) >= 600, "ownership and loan restored")
+	_check(books.audit(), "books balance after loading")
+
+	# A save from before the economy opens fresh books around the saved money.
+	economy.after_load()
+	_check(economy.ledger.audit() and economy.ledger.balance("player:bank") == 4000, "older save migrates")
+	DirAccess.remove_absolute(TEST_PATH)
+	DirAccess.remove_absolute(TEST_PATH + ".bak")
+
+
+## Attacks on the books: each must fail without changing anything.
+func _check_integrity(main: Node) -> void:
+	var population = main.get_node("Population")
+	var economy = main.get_node("Economy")
+	var world: Node3D = main.get_node("World")
+	GameClock.apply_save_data({"total_minutes": 1440 * 3 + 600})
+	population.rebuild(30)
+	var books = economy.ledger
+	var h = population.households.values()[0]
+	var wallet: String = "hh:" + h.id
+
+	var sequence: int = books.sequence
+	_check(not economy.request_transfer("player", "player:wallet", "hh:nobody", 5), "unknown recipient refused")
+	_check(not economy.request_transfer("player", "player:wallet", "gov", 5), "outside account refused")
+	_check(not economy.request_transfer("stranger", "player:wallet", wallet, 5), "unknown actor refused")
+	_check(not economy.borrow("gov", 100), "only real accounts can borrow")
+	_check(not books.transfer(wallet, "player:wallet", books.balance(wallet) + 1, "test"), "overdraft fails")
+	_check(not books.transfer(wallet, wallet, 1, "test"), "transfer to self fails")
+	h.money = 999999.0
+	_check(int(h.money) == books.balance(wallet), "a household balance cannot be assigned")
+	NetSession.mode = NetSession.Mode.CLIENT
+	var refused: bool = not economy.deposit(10) and not economy.borrow("player:wallet", 10) and economy.sell(population.nearest_shop(h.home), "player:wallet", "food", 1) == 0
+	economy.resign()
+	economy.close_day(economy.last_closed + 1)
+	NetSession.mode = NetSession.Mode.OFFLINE
+	_check(refused, "a client cannot change money")
+	_check(books.sequence == sequence, "failed actions leave no records")
+
+	var shop = economy.business(population.nearest_shop(h.home))
+	books.transfer("world", "player:wallet", 50000, "test funds")
+	var sales_before: int = shop.sales
+	var charged: int = shop.price_food
+	_check(economy.sell(shop.id, "player:wallet", "food", 2) == 2, "sale completes")
+	shop.price_food = 10
+	_check(shop.sales - sales_before == 2 * charged, "sales are taxed at the price charged")
+	shop.price_food = charged
+	var cheap: float = economy.demand_at(40, 40, 100.0) * 40.0
+	var dear: float = economy.demand_at(40, 120, 100.0) * 120.0
+	_check(dear < cheap, "overcharging lowers revenue")
+	var held: int = shop.food
+	var taken: int = economy.sell(shop.id, "player:wallet", "food", 100000)
+	_check(shop.food >= 0 and taken <= maxi(held, 100040), "inventory cannot go negative")
+
+	# Unpaid bills are remembered and collected exactly once.
+	books.transfer(wallet, "world", books.balance(wallet), "test")
+	books.transfer("sav:" + h.id, "world", books.balance("sav:" + h.id), "test")
+	economy.borrow(wallet, 10000 - int(economy.loans.get(wallet, 0)))
+	books.transfer(wallet, "world", books.balance(wallet), "test")
+	var key: String = wallet + "|landlords|rent"
+	economy._charge(wallet, "sav:" + h.id, "landlords", 100, "rent")
+	_check(int(economy.arrears.get(key, 0)) == 100, "unpaid rent is recorded")
+	books.transfer("world", wallet, 150, "test funds")
+	economy._collect_arrears(wallet, "sav:" + h.id)
+	economy._collect_arrears(wallet, "sav:" + h.id)
+	_check(not economy.arrears.has(key) and books.balance(wallet) == 50, "arrears collected once")
+
+	# Wages an employer cannot pay stay that employer's debt.
+	var worker = null
+	for p in population.people.values():
+		if p.job != "" and not economy.business(p.job).type in ["school", "town_hall", "clinic"]:
+			worker = p
+			break
+	var employer: String = worker.job
+	var account: String = "biz:" + employer
+	books.transfer(account, "world", books.balance(account), "test")
+	worker.due = 500.0
+	economy.separate(worker)
+	_check(int(worker.owed.get(employer, 0)) == 500 and worker.due < 1.0, "unpaid wages stay with the employer")
+	var before: int = books.balance("hh:" + worker.household)
+	books.transfer("world", account, 1000, "test funds")
+	economy.pay_owed(worker)
+	_check(books.balance("hh:" + worker.household) == before + 450 and worker.owed.is_empty(), "back pay arrives once, after tax")
+
+	var factory = null
+	for b in economy.businesses.values():
+		if b.type == "factory":
+			factory = b
+			break
+	if factory != null:
+		world.services.add_stock(factory.id, 100000)
+		factory.hours = 50.0
+		var cash: int = books.balance(factory.account())
+		economy._produce()
+		_check(books.balance(factory.account()) == cash, "a full store buys no wasted inputs")
+		_check(world.services.take_stock(factory.id, 100000) <= 5000, "stock limit holds")
+
+	_check(books.audit() and economy.loan_error() == 0, "books and loans balance after attacks")
+
+	var clean := true
+	for week in 8:
+		GameClock.advance(1440 * 7)
+		clean = clean and books.audit() and economy.loan_error() == 0
+		for b in economy.businesses.values():
+			clean = clean and b.food >= 0 and b.goods >= 0 and world.services.stock(b.id) >= 0
+		for value in economy.arrears.values():
+			clean = clean and value > 0
+	_check(clean, "eight more weeks stay consistent")
+
+	DirAccess.remove_absolute(TEST_PATH)
+	DirAccess.remove_absolute(TEST_PATH + ".bak")
+	var digest := _digest(economy)
+	_check(SaveManager.save_game(TEST_PATH), "books save")
+	GameClock.advance(1440 * 2)
+	_check(SaveManager.load_game(TEST_PATH) and _digest(economy) == digest, "every balance, loan and stock restored")
+
+	var data: Dictionary = economy.get_save_data().duplicate(true)
+	_check(economy.validate_save_data(data), "honest books accepted")
+	data["ledger"]["accounts"]["player:wallet"][0] += 1000
+	_check(not economy.validate_save_data(data), "edited balance rejected")
+	var file_data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TEST_PATH))
+	file_data["sections"]["economy"]["ledger"]["accounts"]["player:wallet"][0] = 99999999
+	var file := FileAccess.open(TEST_PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify(file_data))
+	file.close()
+	var wallet_now: int = books.balance("player:wallet")
+	_check(not SaveManager.load_game(TEST_PATH) and books.balance("player:wallet") == wallet_now, "tampered save file changes nothing")
+	DirAccess.remove_absolute(TEST_PATH)
+
+
+func _digest(economy: Node) -> String:
+	var parts := PackedStringArray()
+	var accounts: Array = economy.ledger.accounts.keys()
+	accounts.sort()
+	for id in accounts:
+		parts.append("%s=%d" % [id, economy.ledger.balance(id)])
+	var ids: Array = economy.businesses.keys()
+	ids.sort()
+	for id in ids:
+		var b = economy.businesses[id]
+		parts.append("%s:%s:%d:%d:%d:%d:%d" % [id, b.owner, b.food, b.goods, b.price_food, b.price_goods, economy.world.services.stock(id)])
+	var loans: Array = economy.loans.keys()
+	loans.sort()
+	for id in loans:
+		parts.append("%s~%d" % [id, economy.loans[id]])
+	parts.append("%d/%d/%d" % [economy.ledger.sequence, economy.last_closed, economy.arrears.size()])
+	return ",".join(parts)
 
 
 func _teleport(world: Node3D, player: CharacterBody3D, at: Vector3) -> void:

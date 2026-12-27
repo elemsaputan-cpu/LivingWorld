@@ -1,5 +1,18 @@
 # Release Notes and Change Report
 
+## 0.4.1 - 27 December 2026 (economic audit)
+- Fixes listed in ECONOMY_AUDIT_REPORT.md.
+- **Added:** ECONOMY_AUDIT_REPORT.md. **Removed:** none. **Modified/replaced:** see FILE_MANIFEST.md.
+- Changed behaviour: shops with high prices sell much less to the town; producers only make stock from worked hours.
+- 0.4.0 saves with balanced books load. Android version code 9.
+
+## 0.4.0 - 27 December 2026 (economy)
+- **Added:** src/economy/ (3 scripts), src/ui/economy_ui.gd, ECONOMY_GUIDE.md. **Removed:** no files.
+- **Modified:** see FILE_MANIFEST.md.
+- **Replaced behaviour:** the 0.3.x household money rules (instant wages, fixed bills, simple food pool) are now handled by the economy. Wages are paid daily.
+- Household money cannot go below zero; debts are loans. Producer stock limit raised to 5000. Smaller top-bar buttons.
+- 0.3.x saves load: saved household money becomes the opening balance, debts become loans. Android version code 8.
+
 ## 0.3.2 - 27 December 2026 (build fix)
 - Fixed: repairing a damaged save could leave a partnership recorded on one side only. Parent and child links are restored the same way.
 - **Added:** none. **Removed:** none. **Modified:** see FILE_MANIFEST.md. Saves unchanged. Android version code 7.

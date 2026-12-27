@@ -3,9 +3,11 @@ extends Node
 ## Only buildings that have been used are stored.
 
 const PRODUCERS := ["factory", "barn", "field"]
-const STOCK_LIMIT := 500
+const STOCK_LIMIT := 5000
 
 var state := {}
+## true while an economy runs production, so output is not created twice
+var managed := false
 var _records := {}
 ## household or worker id -> building id, so nobody has two homes or two jobs
 var _home_of := {}
@@ -82,7 +84,7 @@ func take_stock(id: String, amount: int) -> int:
 
 ## Each staffed factory, barn and field makes one unit per worker per game hour.
 func _on_minute(total_minutes: int) -> void:
-	if total_minutes % 60 != 0:
+	if managed or total_minutes % 60 != 0:
 		return
 	for id in state:
 		if record(id).get("kind", "") in PRODUCERS:

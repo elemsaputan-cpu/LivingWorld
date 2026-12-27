@@ -19,7 +19,7 @@
 15. Saves from 0.1.x keep the clock but move the player to the new spawn.
 16. HUD ignores notches. Map and buttons respond to the first finger only.
 17. INTERNET permission off. Android SDK is free but not open source. No project licence chosen.
-18. The player cannot yet shop, work or interact with residents.
+18. The player cannot talk to residents.
 19. A grade-limited road can sit in a cutting or on an embankment with steep sides.
 
 ## Population (0.3.0)
@@ -35,3 +35,15 @@
 29. Residents do not coordinate: adults do not escort children, and partners keep separate homes.
 30. Far-tier sleep, hygiene and fun are averaged, not acted out.
 31. The extended CI tests add several minutes to each build.
+
+## Economy (0.4.0)
+32. Unrun in Godot; daily-close cost on a phone is unmeasured (possible pause at midnight).
+33. Prices and wages are not tuned. In the mirror there was almost no unemployment, and shops relied heavily on imports and on sales to unsimulated households.
+34. Money outside the simulation (town sales, imports, exports, rent) is unlimited; government and bank can run large deficits.
+35. Arrears past the loan limit can grow without bound. No bankruptcy or eviction.
+36. Only the newest 400 transactions are listed; older ones survive as totals.
+37. Restaurants are shop buildings selling meals; no seating or menus. Player cannot found a new business.
+38. Player employment uses one shift (08:00-17:00) and accepts any vacancy.
+39. Profit is cash-based, so a large restock can show as a loss day and count toward layoffs.
+40. A tampered save with internally consistent books (all accounts still summing to zero) is not detected. Saves are not signed or encrypted.
+41. Price elasticity applies to town sales only; individually simulated households buy at any price they can afford.

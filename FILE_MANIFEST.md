@@ -1,5 +1,5 @@
-# File Manifest - 0.3.2
-Paths are relative to the repository root. Status compares with 0.3.1. Removed: none.
+# File Manifest - 0.4.1
+Paths are relative to the repository root. Status compares with 0.4.0. Removed: none.
 
 | Destination path | Status |
 |---|---|
@@ -10,11 +10,13 @@ Paths are relative to the repository root. Status compares with 0.3.1. Removed: 
 | `ARCHITECTURE.md` | unchanged |
 | `AUDIT_REPORT.md` | unchanged |
 | `DEVELOPMENT_ROADMAP.md` | unchanged |
+| `ECONOMY_AUDIT_REPORT.md` | added |
+| `ECONOMY_GUIDE.md` | replaced (modified) |
 | `FILE_MANIFEST.md` | replaced (modified) |
 | `GITHUB_WORKFLOW_GUIDE.md` | unchanged |
-| `KNOWN_ISSUES.md` | unchanged |
+| `KNOWN_ISSUES.md` | replaced (modified) |
 | `MULTIPLAYER_GUIDE.md` | unchanged |
-| `NPC_AUDIT_REPORT.md` | replaced (modified) |
+| `NPC_AUDIT_REPORT.md` | unchanged |
 | `POPULATION_GUIDE.md` | unchanged |
 | `PROJECT_STATUS.md` | replaced (modified) |
 | `RELEASE_NOTES.md` | replaced (modified) |
@@ -29,23 +31,27 @@ Paths are relative to the repository root. Status compares with 0.3.1. Removed: 
 | `project.godot` | replaced (modified) |
 | `scenes/main/main.tscn` | unchanged |
 | `src/core/game_clock.gd` | unchanged |
+| `src/economy/business.gd` | replaced (modified) |
+| `src/economy/economy.gd` | replaced (modified) |
+| `src/economy/ledger.gd` | replaced (modified) |
 | `src/main/main.gd` | unchanged |
 | `src/net/net_session.gd` | unchanged |
-| `src/persistence/save_manager.gd` | unchanged |
+| `src/persistence/save_manager.gd` | replaced (modified) |
 | `src/player/player.gd` | unchanged |
 | `src/population/crowd.gd` | unchanged |
 | `src/population/generator.gd` | unchanged |
 | `src/population/household.gd` | unchanged |
-| `src/population/person.gd` | unchanged |
+| `src/population/person.gd` | replaced (modified) |
 | `src/population/population.gd` | replaced (modified) |
 | `src/population/routine.gd` | unchanged |
 | `src/population/travel.gd` | unchanged |
+| `src/ui/economy_ui.gd` | replaced (modified) |
 | `src/ui/hud.gd` | unchanged |
 | `src/ui/people_ui.gd` | unchanged |
 | `src/ui/world_map.gd` | unchanged |
 | `src/ui/world_ui.gd` | unchanged |
 | `src/world/building_builder.gd` | unchanged |
-| `src/world/building_services.gd` | unchanged |
+| `src/world/building_services.gd` | replaced (modified) |
 | `src/world/mesh_builder.gd` | unchanged |
 | `src/world/road_network.gd` | unchanged |
 | `src/world/settlement_layout.gd` | unchanged |

@@ -26,7 +26,8 @@ func save_game(path: String = DEFAULT_PATH) -> bool:
 		DirAccess.remove_absolute(temp_path)
 		return false
 	# Keep the previous good save; never back up a damaged one.
-	if not _read_sections(path).is_empty():
+	var previous := _read_sections(path)
+	if not previous.is_empty() and _sections_valid(previous):
 		DirAccess.copy_absolute(path, path + BACKUP_SUFFIX)
 	return DirAccess.rename_absolute(temp_path, path) == OK
 
@@ -35,9 +36,9 @@ func load_game(path: String = DEFAULT_PATH) -> bool:
 	if not NetSession.is_authority():
 		return false
 	var sections := _read_sections(path)
-	if sections.is_empty():
+	if sections.is_empty() or not _sections_valid(sections):
 		sections = _read_sections(path + BACKUP_SUFFIX)
-	if sections.is_empty():
+	if sections.is_empty() or not _sections_valid(sections):
 		return false
 	for node in get_tree().get_nodes_in_group("persist"):
 		var data: Variant = sections.get(node.save_id())
@@ -47,6 +48,16 @@ func load_game(path: String = DEFAULT_PATH) -> bool:
 	for node in get_tree().get_nodes_in_group("persist"):
 		if node.has_method("after_load"):
 			node.after_load()
+	return true
+
+
+## Every system checks its own section before anything is applied.
+func _sections_valid(sections: Dictionary) -> bool:
+	for node in get_tree().get_nodes_in_group("persist"):
+		if node.has_method("validate_save_data"):
+			var data: Variant = sections.get(node.save_id())
+			if data is Dictionary and not node.validate_save_data(data):
+				return false
 	return true
 
 

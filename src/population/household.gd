@@ -5,7 +5,15 @@ var id := ""
 var settlement := ""
 var home := ""
 var members: Array = []
-var money := 3000.0
+## Set by the economy; from then on the balance lives in the ledger.
+var ledger: RefCounted
+var money: float:
+	get:
+		return float(ledger.balance("hh:" + id)) if ledger != null else _money
+	set(value):
+		if ledger == null:
+			_money = value
+var _money := 3000.0
 var pantry := 8.0
 var cleanliness := 80.0
 ## soap, fuel and other household goods
@@ -29,3 +37,8 @@ func apply_data(data: Dictionary) -> void:
 	pantry = float(data.get("pantry", 0.0))
 	cleanliness = float(data.get("cleanliness", 80.0))
 	supplies = float(data.get("supplies", 10.0))
+
+
+## The amount to open an account with (negative means a debt).
+func opening_money() -> float:
+	return _money

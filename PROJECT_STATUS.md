@@ -1,14 +1,13 @@
 # Project Status
-Version 0.3.2 (build fix), 27 December 2026. The NPC system has **not passed verification**. Engine: Godot 4.7.2.
+Version 0.4.1 (economic audit), 27 December 2026. The economy has **not passed verification**. Engine: Godot 4.7.2.
 
-- 0.2.1: build and full phone checklist **passed** (reported by owner): 79-87 FPS, slowest area build 77 ms in Marisol City and Talisay.
-- 0.3.1: ran in CI; all checks passed except one (damaged-save repair).
-- 0.3.2: that fix; **awaiting CI and phone test**.
+- 0.3.2: CI build and phone checklist **passed** (reported by owner): 110-112 FPS, slowest population minute 9.4 ms (6.4 ms after load), "startup time 8:00".
+- 0.4.1: audited by review, statically checked, daily rules mirrored in Python. **Not yet compiled or run.**
 
 | Area | State |
 |---|---|
-| World generation | verified on phone at 0.2.1 |
-| Residents, routines, 3 levels, persistence | implemented, unrun |
-| Jobs, wages, food supply, households | basic, unrun |
-| Vehicles, traffic, full economy, player interaction with residents | not started |
-| Multiplayer | unchanged stub; residents are not replicated |
+| World, residents | verified on phone at 0.3.2 |
+| Ledger, banking, jobs, businesses, supply, taxes | implemented, unrun |
+| Player money, work, shopping, ownership | implemented, unrun |
+| Vehicles, traffic, player needs, building new businesses | not started |
+| Multiplayer | unchanged stub |

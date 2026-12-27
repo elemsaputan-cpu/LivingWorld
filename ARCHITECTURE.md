@@ -29,6 +29,9 @@ Folders marked "none" are created when their first file is written.
 ## Population (0.3.0)
 `src/population` owns residents as plain data; crowd.gd only draws nearby ones. It uses BuildingServices for homes, jobs and stock, RoadNetwork for trips and GameClock for time. This folder replaces the planned `src/npc` and `src/simulation`; economy logic lives there until it warrants `src/economy`.
 
+## Economy (0.4.0)
+`src/economy/ledger.gd` is the only code that changes balances. Household money in the population is a read-only view of its ledger account. Population decides who works and shops; the economy moves money and stock, and its daily close is called by the population so order is fixed.
+
 ## Entry point
 `scenes/main/main.tscn` runs `src/main/main.gd`, which builds world, HUD, player and world UI. Autoloads: GameClock, SaveManager, NetSession.
 

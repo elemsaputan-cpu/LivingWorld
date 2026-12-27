@@ -4,7 +4,7 @@ extends RefCounted
 const FIELDS := [
 	"id", "first_name", "last_name", "age", "traits", "tags", "household", "spouse",
 	"parents", "children", "friends", "job", "wage", "job_level", "experience", "earned",
-	"education", "study", "skills", "health", "hunger", "thirst", "energy", "hygiene", "fun",
+	"education", "study", "due", "owed", "skills", "health", "hunger", "thirst", "energy", "hygiene", "fun",
 	"activity", "location", "from_location", "depart", "arrive", "until",
 	"next_activity", "next_minutes", "updated", "history",
 ]
@@ -29,6 +29,10 @@ var wage := 0
 var job_level := 0
 var experience := 0.0
 var earned := 0.0
+## wages worked for but not yet paid
+var due := 0.0
+## unpaid wages from earlier jobs: building id -> amount
+var owed := {}
 var education := 0
 var study := 0.0
 var skills := {}

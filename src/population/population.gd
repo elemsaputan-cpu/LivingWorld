@@ -15,33 +15,21 @@ const FULL_RADIUS := 160.0
 const SIMPLE_RADIUS := 900.0
 const FULL_LIMIT := 80
 const DAYS_PER_YEAR := 60.0
-const RENT := 100.0
-const BILLS_PER_PERSON := 40.0
-const GOODS_PRICE := 30.0
-const DEBT_LIMIT := -5000.0
-## Savings above this are partly spent each day, depending on thrift.
-const COMFORTABLE := 5000.0
-const PENSION := 300.0
 const WAGES := {"shop": 70, "market": 75, "office": 120, "factory": 85, "warehouse": 80, "barn": 65, "field": 65, "school": 100, "clinic": 110, "town_hall": 100}
 const SKILLS := {"shop": "trade", "market": "trade", "office": "administration", "factory": "manufacturing", "warehouse": "logistics", "barn": "farming", "field": "farming", "school": "teaching", "clinic": "care", "town_hall": "administration"}
-const FOOD_KINDS := ["field", "barn", "factory"]
 
 var world: Node3D
 var player: Node3D
 var people := {}
 var households := {}
 var tiers := {}
-var stats := {}
-## Money in: money_start, wages_paid, pensions, forgiven. Money out: bills, spent.
-const NEW_COUNTERS := {
-	"money_start": 0.0, "wages_paid": 0.0, "pensions": 0.0, "forgiven": 0.0, "bills": 0.0, "spent": 0.0,
-	"meals_bought": 0, "trips": 0, "friendships": 0, "food_imported": 0, "food_delivered": 0, "career_moves": 0,
-}
+## set by the economy node when it joins the scene
+var economy: Node
+const NEW_COUNTERS := {"wages_paid": 0.0, "meals_bought": 0, "trips": 0, "friendships": 0, "career_moves": 0, "layoffs": 0}
 var counters := NEW_COUNTERS.duplicate()
 var households_per_settlement := Generator.HOUSEHOLDS_PER_SETTLEMENT
 var worst_minute_usec := 0
 var _due: Array = []
-var food_pool := 0.0
 var _day := 0
 var _order: Array = []
 var _occupants := {}
@@ -70,9 +58,6 @@ func _populate() -> void:
 	people = generator.people
 	households = generator.households
 	counters = NEW_COUNTERS.duplicate()
-	counters["money_start"] = total_money()
-	food_pool = 0.0
-	stats = {}
 	tiers = {}
 	@warning_ignore("integer_division")
 	_day = GameClock.total_minutes / 1440
@@ -82,7 +67,6 @@ func _populate() -> void:
 	for p in people.values():
 		if p.stage() == "adult":
 			_find_job(p)
-	_count_unnamed()
 	retier()
 
 
@@ -91,6 +75,8 @@ func rebuild(per_settlement: int) -> void:
 	households_per_settlement = per_settlement
 	world.services.apply_save_data({})
 	_populate()
+	if economy != null:
+		economy.reset()
 
 
 func total_money() -> float:
@@ -100,10 +86,13 @@ func total_money() -> float:
 	return total
 
 
-## Should be zero: every change in household money is recorded.
+## Should be zero: the ledger's accounts always sum to nothing.
 func ledger_error() -> float:
-	var expected: float = counters["money_start"] + counters["wages_paid"] + counters["pensions"] + counters["forgiven"] - counters["bills"] - counters["spent"]
-	return total_money() - expected
+	return float(economy.ledger.imbalance()) if economy != null else 0.0
+
+
+func nearest_shop(home: String) -> String:
+	return _nearest("shop", home)
 
 
 func record(id: String) -> Dictionary:
@@ -235,10 +224,12 @@ func _apply_time(p: Person, h: Household, now: int, elapsed: int) -> void:
 
 
 func _work(p: Person, h: Household, elapsed: int) -> void:
+	# Earned now, paid by the employer at the daily close.
 	var pay: float = p.wage * elapsed / 60.0
-	h.money += pay
+	p.due += pay
 	p.earned += pay
-	counters["wages_paid"] += pay
+	if economy != null:
+		economy.add_hours(p.job, elapsed / 60.0)
 	p.experience += elapsed
 	var skill: String = SKILLS.get(record(p.job).get("kind", ""), "general")
 	p.skills[skill] = float(p.skills.get(skill, 0.0)) + elapsed / 600.0
@@ -269,9 +260,7 @@ func _begin(p: Person, h: Household, activity: String, length: int, now: int) ->
 			if h.pantry >= 1.0:
 				h.pantry -= 1.0
 				p.hunger = minf(p.hunger + 65.0, 100.0)
-			elif h.money >= Routine.MEAL_PRICE:
-				h.money -= Routine.MEAL_PRICE
-				counters["spent"] += Routine.MEAL_PRICE
+			elif economy != null and economy.sell(_nearest("shop", h.home), "hh:" + h.id, "food", 1) == 1:
 				p.hunger = minf(p.hunger + 55.0, 100.0)
 			else:
 				p.hunger = minf(p.hunger + 35.0, 100.0)
@@ -280,6 +269,9 @@ func _begin(p: Person, h: Household, activity: String, length: int, now: int) ->
 		"buy food":
 			_shop(h, p.location)
 			p.hunger = minf(p.hunger + 10.0, 100.0)
+		"see a doctor":
+			if economy != null:
+				economy.pay_fee("hh:" + h.id, p.location, 60)
 		"wash":
 			p.hygiene = 100.0
 		"clean the house":
@@ -287,25 +279,13 @@ func _begin(p: Person, h: Household, activity: String, length: int, now: int) ->
 
 
 func _shop(h: Household, shop: String) -> void:
-	var meals := mini(h.members.size() * 6, floori(h.money / Routine.MEAL_PRICE))
-	if meals > 0:
-		h.pantry += _buy(h, shop, meals, Routine.MEAL_PRICE)
-		counters["meals_bought"] += meals
+	if economy == null:
+		return
+	var meals: int = economy.sell(shop, "hh:" + h.id, "food", h.members.size() * 6)
+	h.pantry += meals
+	counters["meals_bought"] += meals
 	if h.supplies < h.members.size() * 2.0:
-		var goods := mini(h.members.size() * 4, floori(h.money / GOODS_PRICE))
-		if goods > 0:
-			h.supplies += _buy(h, shop, goods, GOODS_PRICE)
-
-
-func _buy(h: Household, shop: String, amount: int, price: float) -> int:
-	if world.services.stock(shop) < amount:
-		# Local supply fell short, so the shop brings goods in from outside.
-		world.services.add_stock(shop, amount + 60)
-		counters["food_imported"] += amount + 60
-	var bought: int = world.services.take_stock(shop, amount)
-	h.money -= bought * price
-	counters["spent"] += bought * price
-	return bought
+		h.supplies += economy.sell(shop, "hh:" + h.id, "goods", h.members.size() * 2)
 
 
 func _meet(p: Person, amount: float) -> void:
@@ -372,19 +352,6 @@ func _average(p: Person, now: int) -> void:
 
 
 func _new_day() -> void:
-	for h in households.values():
-		var bill: float = RENT + BILLS_PER_PERSON * h.members.size()
-		var after: float = h.money - bill
-		h.money = maxf(after, DEBT_LIMIT)
-		counters["bills"] += bill
-		counters["forgiven"] += h.money - after
-		h.cleanliness = maxf(h.cleanliness - 10.0, 0.0)
-		h.supplies = maxf(h.supplies - 0.5 * h.members.size(), 0.0)
-		if h.money > COMFORTABLE and not h.members.is_empty():
-			var thrift: float = people[h.members[0]].traits["thrift"]
-			var extra: float = (h.money - COMFORTABLE) * (0.15 - 0.1 * thrift)
-			h.money -= extra
-			counters["spent"] += extra
 	for p in people.values():
 		var before: String = p.stage()
 		p.age += 1.0 / DAYS_PER_YEAR
@@ -392,11 +359,10 @@ func _new_day() -> void:
 			p.remember(_day + 1, "is now %s" % p.stage())
 		if p.stage() == "elder":
 			if p.job != "":
+				_separate(p)
 				world.services.quit(p.id)
 				p.job = ""
 				p.remember(_day + 1, "retired")
-			households[p.household].money += PENSION
-			counters["pensions"] += PENSION
 		elif p.stage() == "adult":
 			if p.job == "":
 				_find_job(p)
@@ -405,37 +371,47 @@ func _new_day() -> void:
 		if _rng.randf() < 0.01:
 			p.health = maxf(p.health - _rng.randf_range(20.0, 70.0), 5.0)
 			p.remember(_day + 1, "fell ill")
-	_move_food()
-	_count_unnamed()
+	if economy != null:
+		economy.close_day(_day)
 
 
-## Farms and food factories supply a shared pool that restocks the shops.
-func _move_food() -> void:
-	for id in world.services.state.keys():
-		var building := record(id)
-		if building.get("kind", "") in FOOD_KINDS and (building["kind"] != "factory" or building["product"] == "processed food"):
-			food_pool += world.services.take_stock(id, world.services.stock(id))
-	for shop in _places["all_shops"]:
-		var need := mini(80 - world.services.stock(shop), floori(food_pool))
-		if need > 0:
-			world.services.add_stock(shop, need)
-			food_pool -= need
-			counters["food_delivered"] += need
-	food_pool = minf(food_pool, 20000.0)
+func _separate(p: Person) -> void:
+	if economy != null:
+		economy.separate(p)
 
 
-## Unnamed households are not individuals; they only add demand and totals.
-func _count_unnamed() -> void:
-	var named := {}
-	for h in households.values():
-		named[h.settlement] = int(named.get(h.settlement, 0)) + 1
-	for s in world.data.settlements:
-		var total: Dictionary = world.layout.totals[s["id"]]
-		var others: int = maxi(int(total["households"]) - int(named.get(s["id"], 0)), 0)
-		var demand := others * 3 * 2
-		var local := mini(demand, floori(food_pool))
-		food_pool -= local
-		stats[s["id"]] = {"households": others, "people": others * 3, "food_demand": demand, "food_imported": demand - local}
+## Dismisses the most recently listed worker at a building.
+func lay_off(building: String) -> bool:
+	var found: Person = null
+	for p in people.values():
+		if p.job == building:
+			found = p
+	if found == null:
+		return false
+	_separate(found)
+	world.services.quit(found.id)
+	found.job = ""
+	counters["layoffs"] += 1
+	found.remember(_day + 1, "was laid off")
+	return true
+
+
+## Offers a vacancy to the closest unemployed adult.
+func hire_for(building: String) -> bool:
+	var best: Person = null
+	var best_distance := INF
+	for p in people.values():
+		if p.stage() == "adult" and p.job == "":
+			var distance := Travel.estimate(record(households[p.household].home), record(building))
+			if distance < best_distance:
+				best_distance = distance
+				best = p
+	if best == null or not world.services.hire(building, best.id):
+		return false
+	best.job = building
+	best.wage = WAGES.get(record(building)["kind"], 60)
+	best.remember(_day + 1, "was hired at a %s" % str(record(building)["kind"]).replace("_", " "))
+	return true
 
 
 ## Moves to a clearly better paid job nearby when one is open.
@@ -447,6 +423,7 @@ func _seek_better_job(p: Person) -> void:
 	var new_wage: int = WAGES.get(record(best)["kind"], 60)
 	if new_wage < float(WAGES.get(record(p.job).get("kind", ""), 60)) * 1.15:
 		return
+	_separate(p)
 	world.services.quit(p.id)
 	if world.services.hire(best, p.id):
 		p.job = best
@@ -474,7 +451,7 @@ func _best_job(p: Person, h: Household, options: Array) -> String:
 	var best := ""
 	var best_cost := INF
 	for id in options:
-		if world.services.open_jobs(id) <= 0:
+		if world.services.open_jobs(id) <= 0 or (economy != null and not economy.is_hiring(id)):
 			continue
 		var building := record(id)
 		if building["kind"] in ["office", "school", "clinic", "town_hall"] and p.education < 2:
@@ -592,7 +569,7 @@ func get_save_data() -> Dictionary:
 		household_list.append(h.to_data())
 	return {
 		"people": person_list, "households": household_list, "day": _day,
-		"food_pool": food_pool, "counters": counters.duplicate(), "stats": stats.duplicate(true),
+		"counters": counters.duplicate(),
 	}
 
 
@@ -614,19 +591,10 @@ func apply_save_data(data: Dictionary) -> void:
 			people[p.id] = p
 	_repair()
 	_day = int(data.get("day", 0))
-	food_pool = float(data.get("food_pool", 0.0))
 	var saved_counters: Variant = data.get("counters")
 	counters = NEW_COUNTERS.duplicate()
 	if saved_counters is Dictionary:
 		counters.merge(saved_counters, true)
-	# Older saves had no ledger, so it starts from the loaded balances.
-	if not saved_counters is Dictionary or not saved_counters.has("money_start"):
-		for key in ["wages_paid", "pensions", "forgiven", "bills", "spent"]:
-			counters[key] = 0.0
-		counters["money_start"] = total_money()
-	var saved_stats: Variant = data.get("stats")
-	if saved_stats is Dictionary:
-		stats = saved_stats
 
 
 ## Drops broken references so a damaged save cannot create duplicate or ghost residents.
@@ -683,4 +651,6 @@ func after_load() -> void:
 		p.arrive = mini(p.arrive, GameClock.total_minutes + 180)
 	_register()
 	tiers = {}
+	if economy != null:
+		economy.bind_households()
 	retier()

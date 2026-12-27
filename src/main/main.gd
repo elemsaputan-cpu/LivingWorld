@@ -8,6 +8,8 @@ const WorldUi := preload("res://src/ui/world_ui.gd")
 const Population := preload("res://src/population/population.gd")
 const Crowd := preload("res://src/population/crowd.gd")
 const PeopleUi := preload("res://src/ui/people_ui.gd")
+const Economy := preload("res://src/economy/economy.gd")
+const EconomyUi := preload("res://src/ui/economy_ui.gd")
 
 
 func _ready() -> void:
@@ -40,6 +42,11 @@ func _ready() -> void:
 	population.setup(world, player)
 	add_child(population)
 
+	var economy := Economy.new()
+	economy.name = "Economy"
+	economy.setup(world, population)
+	add_child(economy)
+
 	var crowd := Crowd.new()
 	crowd.name = "Crowd"
 	crowd.population = population
@@ -50,3 +57,9 @@ func _ready() -> void:
 	people_ui.hud = hud
 	people_ui.population = population
 	add_child(people_ui)
+
+	var economy_ui := EconomyUi.new()
+	economy_ui.name = "EconomyUi"
+	economy_ui.hud = hud
+	economy_ui.economy = economy
+	add_child(economy_ui)

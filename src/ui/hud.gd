@@ -21,7 +21,7 @@ var panel_open := false
 func _ready() -> void:
 	var bar := _bar
 	bar.position = Vector2(32, 24)
-	bar.add_theme_constant_override("separation", 24)
+	bar.add_theme_constant_override("separation", 12)
 	add_child(bar)
 	_clock_label = Label.new()
 	_clock_label.add_theme_font_size_override("font_size", 28)
@@ -99,7 +99,7 @@ func close_licences() -> void:
 func _add_button(parent: Control, text: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(120, 64)
+	button.custom_minimum_size = Vector2(108, 64)
 	button.pressed.connect(action)
 	parent.add_child(button)
 	return button
