@@ -37,6 +37,7 @@
 31. The extended CI tests add several minutes to each build.
 
 ## Economy (0.4.0)
+Observed in CI: total household money rose from about 1.8 to 5.9 million in five weeks, because town sales bring in money from outside the simulation. This needs balancing.
 32. Unrun in Godot; daily-close cost on a phone is unmeasured (possible pause at midnight).
 33. Prices and wages are not tuned. In the mirror there was almost no unemployment, and shops relied heavily on imports and on sales to unsimulated households.
 34. Money outside the simulation (town sales, imports, exports, rent) is unlimited; government and bank can run large deficits.

@@ -1,5 +1,9 @@
 # Release Notes and Change Report
 
+## 0.5.2 - 27 December 2026 (build fix)
+- Fixed two faulty CI tests. **No game code changed.**
+- **Added:** none. **Removed:** none. **Modified:** see FILE_MANIFEST.md. Android version code 12.
+
 ## 0.5.1 - 27 December 2026 (transport audit)
 - Fixes listed in TRANSPORT_AUDIT_REPORT.md. New: sell vehicle.
 - **Added:** TRANSPORT_AUDIT_REPORT.md. **Removed:** none. **Modified/replaced:** see FILE_MANIFEST.md.

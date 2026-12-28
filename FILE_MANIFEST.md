@@ -1,10 +1,10 @@
-# File Manifest - 0.5.1
-Paths are relative to the repository root. Status compares with 0.5.0. Removed: none.
+# File Manifest - 0.5.2
+Paths are relative to the repository root. Status compares with 0.5.1. Removed: none.
 
 | Destination path | Status |
 |---|---|
 | `.gitattributes` | unchanged |
-| `.github/workflows/android-build.yml` | replaced (modified) |
+| `.github/workflows/android-build.yml` | unchanged |
 | `.gitignore` | unchanged |
 | `ANDROID_BUILD_GUIDE.md` | unchanged |
 | `ARCHITECTURE.md` | unchanged |
@@ -22,8 +22,8 @@ Paths are relative to the repository root. Status compares with 0.5.0. Removed: 
 | `RELEASE_NOTES.md` | replaced (modified) |
 | `TESTING_REPORT.md` | replaced (modified) |
 | `THIRD_PARTY_NOTICES.md` | unchanged |
-| `TRANSPORT_AUDIT_REPORT.md` | added |
-| `TRANSPORT_GUIDE.md` | replaced (modified) |
+| `TRANSPORT_AUDIT_REPORT.md` | replaced (modified) |
+| `TRANSPORT_GUIDE.md` | unchanged |
 | `UPLOAD_INSTRUCTIONS.md` | replaced (modified) |
 | `WORLD_AUDIT_REPORT.md` | unchanged |
 | `WORLD_GUIDE.md` | unchanged |
@@ -35,27 +35,27 @@ Paths are relative to the repository root. Status compares with 0.5.0. Removed: 
 | `scenes/main/main.tscn` | unchanged |
 | `src/core/game_clock.gd` | unchanged |
 | `src/economy/business.gd` | unchanged |
-| `src/economy/economy.gd` | replaced (modified) |
+| `src/economy/economy.gd` | unchanged |
 | `src/economy/ledger.gd` | unchanged |
 | `src/main/main.gd` | unchanged |
 | `src/net/net_session.gd` | unchanged |
 | `src/persistence/save_manager.gd` | unchanged |
 | `src/player/player.gd` | unchanged |
-| `src/population/crowd.gd` | replaced (modified) |
+| `src/population/crowd.gd` | unchanged |
 | `src/population/generator.gd` | unchanged |
 | `src/population/household.gd` | unchanged |
 | `src/population/person.gd` | unchanged |
-| `src/population/population.gd` | replaced (modified) |
-| `src/population/routine.gd` | replaced (modified) |
-| `src/population/travel.gd` | replaced (modified) |
-| `src/services/public_services.gd` | replaced (modified) |
-| `src/transport/transport.gd` | replaced (modified) |
-| `src/transport/transport_view.gd` | replaced (modified) |
-| `src/transport/vehicle.gd` | replaced (modified) |
+| `src/population/population.gd` | unchanged |
+| `src/population/routine.gd` | unchanged |
+| `src/population/travel.gd` | unchanged |
+| `src/services/public_services.gd` | unchanged |
+| `src/transport/transport.gd` | unchanged |
+| `src/transport/transport_view.gd` | unchanged |
+| `src/transport/vehicle.gd` | unchanged |
 | `src/ui/economy_ui.gd` | unchanged |
 | `src/ui/hud.gd` | unchanged |
 | `src/ui/people_ui.gd` | unchanged |
-| `src/ui/transport_ui.gd` | replaced (modified) |
+| `src/ui/transport_ui.gd` | unchanged |
 | `src/ui/world_map.gd` | unchanged |
 | `src/ui/world_ui.gd` | unchanged |
 | `src/world/building_builder.gd` | unchanged |

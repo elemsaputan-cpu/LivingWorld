@@ -749,10 +749,11 @@ func _check_transport(main: Node) -> void:
 	# Buying and driving the player's vehicle.
 	books.transfer("player:wallet", "world", books.balance("player:wallet"), "test")
 	books.transfer("player:bank", "world", books.balance("player:bank"), "test")
+	var town: Vector3 = transport.stop_position("talisay")
+	# Stand outdoors, so a refusal can only be about money.
+	await _teleport(world, player, town + Vector3(0.0, 1.2, 14.0))
 	_check(transport.buy("scooter").begins_with("A scooter costs"), "cannot buy without money")
 	books.transfer("world", "player:wallet", 20000, "test funds")
-	var town: Vector3 = transport.stop_position("talisay")
-	await _teleport(world, player, town + Vector3(0.0, 1.2, 14.0))
 	transport.buy("scooter")
 	var v = transport.vehicle_of("player")
 	_check(v != null and books.balance("player:wallet") == 20000 - 3300, "scooter bought with tax")
@@ -820,9 +821,9 @@ func _check_transport(main: Node) -> void:
 				school = record["id"]
 	var pupil = population.people.values()[1]
 	var was_at: String = pupil.location
-	for p in population.people.values():
-		if p.job == school:
-			population.lay_off(school)
+	# Each call dismisses one worker.
+	while population.lay_off(school):
+		pass
 	var studied: float = pupil.study
 	pupil.activity = "study at school"
 	pupil.location = school
@@ -1014,9 +1015,8 @@ func _check_travel_audit(main: Node) -> void:
 
 	# Response follows roads and posts stay staffed.
 	var station: String = public.stations("fire")[0]
-	for p in population.people.values():
-		if p.job == station:
-			population.lay_off(station)
+	while population.lay_off(station):
+		pass
 	_check(economy.staff(station) == 0, "station emptied")
 	public.daily()
 	_check(economy.staff(station) > 0, "station restaffed")

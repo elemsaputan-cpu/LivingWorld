@@ -1,8 +1,9 @@
 # Project Status
-Version 0.5.1 (transport audit), 27 December 2026. Transport and services have **not passed verification**. Engine: Godot 4.7.2.
+Version 0.5.2 (build fix), 27 December 2026. Transport and services have **not passed verification**. Engine: Godot 4.7.2.
 
 - 0.4.1: CI build and phone checklist **passed** (reported by owner): books balanced, 80 FPS.
-- 0.5.1: audited, statically checked. **Not yet compiled or run.**
+- 0.5.1: ran in CI; all checks passed except two faulty tests.
+- 0.5.2: tests corrected; **awaiting CI and phone test**.
 
 | Area | State |
 |---|---|

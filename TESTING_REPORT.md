@@ -1,3 +1,19 @@
+# Testing Report - 0.5.2
+
+## Actual CI result for 0.5.1 (Godot 4.7.2, log supplied by owner)
+The code compiled. All checks passed except two, both faults in the tests:
+- the no-money purchase test ran with the player indoors, so the game refused for that reason;
+- the station-emptying loop left some staff employed.
+
+Confirmed by that run: 160 routes reach their destination, none cross water off a road or pass through another building; 459 of 459 workers reached work over two days; books balanced; ten days of trips included walking, jeep, bus, scooter and car; 100 of 100 emergencies resolved.
+The APK was not exported.
+
+## 0.5.2
+Static validator and ZIP comparison pass. The corrected tests are **not yet run**.
+
+---
+Earlier reports for reference:
+
 # Testing Report - 0.5.1
 
 ## Performed (no Godot available)

@@ -4,6 +4,9 @@ Done by the same assistant that wrote the code, so not truly independent. **No G
 ## Verdict: NOT PASSED YET
 It passes when the CI tests are green and the phone checks succeed.
 
+## Update: first CI run (0.5.1)
+The game code compiled and passed every behaviour check. Two tests were wrong and are corrected in 0.5.2. Phone testing is still required.
+
 ## Found and fixed
 | Severity | Problem in 0.5.0 | Evidence | Fix |
 |---|---|---|---|
