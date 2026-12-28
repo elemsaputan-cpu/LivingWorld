@@ -35,6 +35,9 @@ Folders marked "none" are created when their first file is written.
 ## Transport and services (0.5.0)
 `src/transport` owns vehicles and buses; `src/services` owns incidents and counters. Population asks transport how long a trip takes and pays for it there. All charges use the economy ledger. transport_view.gd only draws.
 
+## Player life (0.6.0)
+`src/life` owns the character's identity, needs, home and friendships and calls the economy and building services. `src/player/avatar.gd` shows the model in `assets/characters`, built by `tools/make_character.py`. HUD widgets live in `src/ui`.
+
 ## Entry point
 `scenes/main/main.tscn` runs `src/main/main.gd`, which builds world, HUD, player and world UI. Autoloads: GameClock, SaveManager, NetSession.
 

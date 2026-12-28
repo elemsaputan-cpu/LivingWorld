@@ -1,10 +1,11 @@
 # Upload Instructions
 
-## Updating from 0.5.1 to 0.5.2
+## Updating from 0.5.2 to 0.6.0
 1. Extract the ZIP.
 2. In your repository: **Add file -> Upload files**. Drag in **everything inside** the extracted folder, keeping folders.
 3. Commit to `main`. Same-named files are replaced; delete nothing.
-4. Open **Actions**. If red, send the lines containing `FAIL`, `SCRIPT ERROR` or `Parse Error`.
+4. **Check that `assets/characters/person.glb` exists on GitHub** (a new binary file, about 180 KB), along with `src/life/life.gd`.
+5. Open **Actions**. If red, send the lines containing `FAIL`, `SCRIPT ERROR`, `Parse Error` or `ERROR:`.
 
 ## First upload
 The ZIP's top level is the repository root: `project.godot` must end up at the top of your repository, not inside a folder.

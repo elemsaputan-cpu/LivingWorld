@@ -328,6 +328,9 @@ func claim_benefit() -> String:
 
 func enroll() -> String:
 	var here := _inside()
+	# A school without a teacher hires one when somebody wants to study.
+	if here.get("kind", "") == "school" and economy.staff(here["id"]) < 1:
+		population.recruit_public(here["id"])
 	if here.get("kind", "") != "school" or economy.staff(here["id"]) < 1:
 		return "Visit a school that has teachers"
 	if enrolled != "":

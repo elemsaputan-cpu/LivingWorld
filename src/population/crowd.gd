@@ -4,7 +4,9 @@ extends Node3D
 const Person := preload("res://src/population/person.gd")
 const Population := preload("res://src/population/population.gd")
 const Travel := preload("res://src/population/travel.gd")
-const POOL_SIZE := 30
+const Avatar := preload("res://src/player/avatar.gd")
+const Lanes := preload("res://src/transport/lanes.gd")
+const POOL_SIZE := 18
 const SHOW_RADIUS := 110.0
 
 var population: Population
@@ -15,25 +17,22 @@ var _timer := 0.0
 
 
 func _ready() -> void:
-	var body := CapsuleMesh.new()
-	body.radius = 0.28
-	body.height = 1.4
-	var head := SphereMesh.new()
-	head.radius = 0.19
-	head.height = 0.38
 	var van := BoxMesh.new()
 	van.size = Vector3(1.8, 1.6, 3.6)
 	for i in POOL_SIZE:
 		var avatar := Node3D.new()
+		var figure := Avatar.new()
+		for part in figure.find_children("*", "MeshInstance3D", true, false):
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		avatar.add_child(figure)
 		var material := StandardMaterial3D.new()
 		material.albedo_color = Color.from_hsv(fmod(i * 0.137, 1.0), 0.55, 0.85)
-		for part in [[body, 0.7], [head, 1.55], [van, 0.9]]:
-			var instance := MeshInstance3D.new()
-			instance.mesh = part[0]
-			instance.position.y = part[1]
-			instance.material_override = material
-			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			avatar.add_child(instance)
+		var vehicle := MeshInstance3D.new()
+		vehicle.mesh = van
+		vehicle.position.y = 0.9
+		vehicle.material_override = material
+		vehicle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		avatar.add_child(vehicle)
 		var tag := Label3D.new()
 		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		tag.position.y = 2.1
@@ -112,6 +111,9 @@ func _choose() -> void:
 		shown.append(near[i][1])
 	for i in POOL_SIZE:
 		_avatars[i].visible = i < shown.size()
+		var figure: Avatar = _avatars[i].get_child(0)
+		if figure.animation != null:
+			figure.animation.active = i < shown.size()
 
 
 func _place(avatar: Node3D, p: Person) -> void:
@@ -119,8 +121,8 @@ func _place(avatar: Node3D, p: Person) -> void:
 	var driving: bool = p.activity == "travel" and p.mode != "walk"
 	var heading := _heading(p) if p.activity == "travel" else Vector3.ZERO
 	if driving and heading != Vector3.ZERO:
-		# Keep to the right-hand lane.
-		at += Vector3(-heading.z, 0.0, heading.x) * 2.2
+		# Right-hand lane, held back behind any vehicle ahead.
+		at = Lanes.place(at, heading, 3.6 if p.mode != "scooter" else 1.8)
 		var gap := population.player.position - at
 		# Traffic stops rather than drive through the player. A figure just taken
 		# from the pool is placed first, so it never freezes where another stood.
@@ -130,11 +132,17 @@ func _place(avatar: Node3D, p: Person) -> void:
 	if heading != Vector3.ZERO:
 		avatar.rotation.y = atan2(-heading.x, -heading.z)
 	avatar.position = at
-	avatar.get_child(0).visible = not driving
-	avatar.get_child(1).visible = not driving
-	avatar.get_child(2).visible = driving
-	avatar.get_child(2).scale = Vector3.ONE * (0.45 if p.mode == "scooter" else (1.25 if p.mode == "bus" else 1.0))
-	var tag: Label3D = avatar.get_child(3)
+	var figure: Avatar = avatar.get_child(0)
+	var vehicle: Node3D = avatar.get_child(1)
+	if avatar.get_meta("dressed", "") != p.id:
+		avatar.set_meta("dressed", p.id)
+		figure.apply(Avatar.look_for(hash(p.id)))
+		figure.scale = Vector3.ONE * (0.6 if p.age < 12.0 else (0.85 if p.age < 17.0 else 1.0))
+	figure.visible = not driving
+	figure.play("walk" if p.activity == "travel" else "idle")
+	vehicle.visible = driving
+	vehicle.scale = Vector3.ONE * (0.45 if p.mode == "scooter" else (1.25 if p.mode == "bus" else 1.0))
+	var tag: Label3D = avatar.get_child(2)
 	var text := "%s\n%s" % [p.first_name, p.activity]
 	if tag.text != text:
 		tag.text = text

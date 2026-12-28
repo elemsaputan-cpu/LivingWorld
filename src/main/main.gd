@@ -14,6 +14,10 @@ const Transport := preload("res://src/transport/transport.gd")
 const PublicServices := preload("res://src/services/public_services.gd")
 const TransportView := preload("res://src/transport/transport_view.gd")
 const TransportUi := preload("res://src/ui/transport_ui.gd")
+const Life := preload("res://src/life/life.gd")
+const Signs := preload("res://src/ui/signs.gd")
+const CreatorUi := preload("res://src/ui/creator_ui.gd")
+const PlayerUi := preload("res://src/ui/player_ui.gd")
 
 
 func _ready() -> void:
@@ -90,3 +94,30 @@ func _ready() -> void:
 	transport_ui.transport = transport
 	transport_ui.public_services = public_services
 	add_child(transport_ui)
+
+	var life := Life.new()
+	life.name = "Life"
+	life.setup(world, population, economy, player)
+	add_child(life)
+
+	var signs := Signs.new()
+	signs.name = "Signs"
+	signs.world = world
+	signs.player = player
+	add_child(signs)
+
+	var creator := CreatorUi.new()
+	creator.name = "CreatorUi"
+	creator.hud = hud
+	creator.life = life
+	add_child(creator)
+
+	var player_ui := PlayerUi.new()
+	player_ui.name = "PlayerUi"
+	player_ui.hud = hud
+	player_ui.life = life
+	player_ui.transport = transport
+	player_ui.world_ui = world_ui
+	player_ui.signs = signs
+	player_ui.creator = creator
+	add_child(player_ui)

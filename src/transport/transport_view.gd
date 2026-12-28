@@ -5,6 +5,7 @@ extends Node3D
 const Transport := preload("res://src/transport/transport.gd")
 const PublicServices := preload("res://src/services/public_services.gd")
 const Travel := preload("res://src/population/travel.gd")
+const Lanes := preload("res://src/transport/lanes.gd")
 const SIGHT := 220.0
 const COLORS := {"crime": Color(0.1, 0.2, 0.8), "parking": Color(0.1, 0.2, 0.8), "fire": Color(0.9, 0.1, 0.05), "medical": Color(1.0, 1.0, 1.0)}
 
@@ -80,10 +81,13 @@ func _draw_buses(player: Vector3, now: float) -> void:
 					var at := transport.bus_position(line, dir, departure, now)
 					if at.distance_to(player) < SIGHT:
 						var bus := _buses[used]
-						var move := at - bus.position
-						if Vector2(move.x, move.z).length() > 0.01:
-							bus.rotation.y = atan2(-move.x, -move.z)
-						bus.position = at + Vector3(0.0, 1.4, 0.0)
+						var heading := transport.bus_heading(line, dir, departure, now)
+						bus.rotation.y = atan2(-heading.x, -heading.z)
+						var spot := Lanes.place(at, heading, 7.5)
+						# The player's own bus is drawn where the player sits.
+						if transport.player.riding and int(transport.ticket.get("dep", -1)) == departure and int(transport.ticket.get("line", -1)) == line and int(transport.ticket.get("dir", 0)) == dir:
+							spot = at + Lanes.side(heading)
+						bus.position = spot + Vector3(0.0, 1.4, 0.0)
 						bus.visible = true
 						used += 1
 				departure -= transport.HEADWAY
@@ -99,7 +103,11 @@ func _draw_units(player: Vector3, now: float) -> void:
 		var at := public_services.unit_position(incident, now)
 		if at.distance_to(player) < SIGHT:
 			var unit := _units[used]
-			unit.position = at + Vector3(3.0, 1.0, 0.0)
+			var move := public_services.unit_position(incident, now + 0.2) - at
+			move.y = 0.0
+			var heading := move.normalized() if move.length() > 0.05 else Vector3.FORWARD
+			unit.rotation.y = atan2(-heading.x, -heading.z)
+			unit.position = Lanes.place(at, heading, 4.2) + Vector3(0.0, 1.0, 0.0)
 			var shape: BoxMesh = unit.mesh
 			var material: StandardMaterial3D = shape.material
 			material.albedo_color = COLORS[incident["kind"]]

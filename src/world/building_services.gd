@@ -49,6 +49,12 @@ func move_in(id: String, household: String) -> bool:
 	return true
 
 
+func move_out(household: String) -> void:
+	if NetSession.is_authority() and _home_of.has(household):
+		_list(_home_of[household], "households").erase(household)
+		_home_of.erase(household)
+
+
 func hire(id: String, worker: String) -> bool:
 	if not NetSession.is_authority() or _job_of.has(worker) or open_jobs(id) <= 0:
 		return false

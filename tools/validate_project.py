@@ -11,7 +11,7 @@ REQUIRED = [
     "PROJECT_STATUS.md", "ARCHITECTURE.md", "DEVELOPMENT_ROADMAP.md", "KNOWN_ISSUES.md",
     "ANDROID_BUILD_GUIDE.md", "MULTIPLAYER_GUIDE.md", "GITHUB_WORKFLOW_GUIDE.md",
     "RELEASE_NOTES.md", "FILE_MANIFEST.md", "UPLOAD_INSTRUCTIONS.md",
-    "TESTING_REPORT.md", "THIRD_PARTY_NOTICES.md", "POPULATION_GUIDE.md", "ECONOMY_GUIDE.md", "TRANSPORT_GUIDE.md",
+    "TESTING_REPORT.md", "THIRD_PARTY_NOTICES.md", "POPULATION_GUIDE.md", "PLAYER_GUIDE.md", "assets/characters/person.glb", "ECONOMY_GUIDE.md", "TRANSPORT_GUIDE.md",
 ]
 problems = [f"missing required file: {p}" for p in REQUIRED if not (ROOT / p).is_file()]
 

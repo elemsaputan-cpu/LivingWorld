@@ -1,3 +1,35 @@
+# Testing Report - 0.6.0
+
+## Previous version (reported by owner)
+0.5.2 built, installed and passed the phone checklist at 110 FPS.
+
+## Performed now (no Godot available)
+| Check | Result |
+|---|---|
+| tools/validate_project.py, ZIP against source | pass |
+| Character file structure (accessors, animation key counts, buffer sizes) | pass |
+| Software render of idle, walk, run and sit poses and four hairstyles | looks correct; **not Godot's importer or renderer** |
+
+## Written for CI, not yet run
+All earlier tests, plus: skeleton, four animations, appearance parts, creation, camera switching, walk/idle animation, needs and consequences, town hall and school in every settlement, Find, renting, sleep, wash, drink, daily rent, relaxing, buying a meal, chat, collapse, DRIVE button, lane spacing, save/load, balanced books.
+
+## Not verified
+Compilation, model import, APK, touch comfort, different screen shapes and notches, performance.
+
+## Phone checklist
+1. Create a character (or Load first, then create). Check it looks right and walks and runs.
+2. View switches first and third person.
+3. Buy a scooter, close the panel, press DRIVE, then PARK.
+4. Find > Town hall, then School: follow the beam.
+5. Rent a home; sleep, wash, eat and drink.
+6. Watch two buses or cars meet: they pass side by side.
+7. Check no buttons overlap or hide behind the screen's edges.
+8. Save, close, reopen, Load.
+9. Report FPS in the same Talisay spot.
+
+---
+Earlier reports for reference:
+
 # Testing Report - 0.5.2
 
 ## Actual CI result for 0.5.1 (Godot 4.7.2, log supplied by owner)

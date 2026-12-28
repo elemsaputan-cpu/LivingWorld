@@ -9,6 +9,7 @@ const Person := preload("res://src/population/person.gd")
 const Household := preload("res://src/population/household.gd")
 const Travel := preload("res://src/population/travel.gd")
 const Player := preload("res://src/player/player.gd")
+const Lanes := preload("res://src/transport/lanes.gd")
 const CONFIG := "res://data/world/transport.json"
 const WALK_LIMIT := 180.0
 const WALK_PER_MINUTE := 5.0
@@ -77,6 +78,7 @@ func reset() -> void:
 	_rng.seed = world.data.world_seed + 401
 	player.drive_speed = 0.0
 	player.riding = false
+	player.enclosed = false
 	# A third of households already own something to get around on.
 	for h in population.households.values():
 		if _rng.randf() < 0.35:
@@ -274,7 +276,7 @@ func buy(type: String) -> String:
 	economy.pay("player:wallet", "player:bank", "world", price, "vehicle")
 	economy.pay("player:wallet", "player:bank", "gov", _tax(price), "vehicle tax")
 	_add_vehicle(type, "player", player.position + Vector3(2.0, -0.9, 0.0))
-	return "Bought a %s. It is parked beside you" % type
+	return "Bought a %s. Close this panel and tap DRIVE at the bottom right" % type
 
 
 func sale_value(v: Vehicle) -> int:
@@ -298,7 +300,7 @@ func _indoors() -> bool:
 
 func near_own_vehicle() -> bool:
 	var v := vehicle_of("player")
-	return v != null and Vector2(v.x - player.position.x, v.z - player.position.z).length() < 8.0
+	return v != null and Vector2(v.x - player.position.x, v.z - player.position.z).length() < 10.0
 
 
 func drive() -> String:
@@ -310,6 +312,7 @@ func drive() -> String:
 	if v.condition <= 0.0:
 		return "It has broken down. Repair it first"
 	driving = v.id
+	player.enclosed = v.type == "car"
 	_last = player.position
 	_update_speed(v)
 	return "Driving"
@@ -323,6 +326,7 @@ func park() -> String:
 	v.yaw = player.camera_yaw()
 	driving = ""
 	player.drive_speed = 0.0
+	player.enclosed = false
 	var at := Vector2(v.x, v.z)
 	var place: Dictionary = world.data.settlement_at(at)
 	var illegal: bool = world.data.road_clearance(at) < 0.0
@@ -461,6 +465,16 @@ func bus_position(line: int, dir: int, departure: int, now: float) -> Vector3:
 	return stop_position(stops_of(line, dir)[count])
 
 
+## Direction a bus faces, looking past its wait when it is standing at a stop.
+func bus_heading(line: int, dir: int, departure: int, now: float) -> Vector3:
+	for span in [0.2, 1.0, 4.0]:
+		var move := bus_position(line, dir, departure, now + span) - bus_position(line, dir, departure, now - 0.2)
+		move.y = 0.0
+		if move.length() > 0.5:
+			return move.normalized()
+	return Vector3.FORWARD
+
+
 ## The first departure still to leave the given stop, within service hours.
 func next_departure(line: int, dir: int, index: int, now: int) -> int:
 	var reach := offset(line, dir, index) + DWELL
@@ -560,7 +574,7 @@ func _physics_process(_delta: float) -> void:
 	if now >= departure + offset(line, dir, int(ticket["to"])):
 		_leave_bus(stop_position(stops_of(line, dir)[int(ticket["to"])]) + Vector3(3.0, 0.0, 3.0))
 	else:
-		player.position = bus_position(line, dir, departure, now) + Vector3(0.0, 1.6, 0.0)
+		player.position = bus_position(line, dir, departure, now) + Lanes.side(bus_heading(line, dir, departure, now)) + Vector3(0.0, 1.6, 0.0)
 
 
 func _drive_tick() -> void:
@@ -636,6 +650,7 @@ func after_load() -> void:
 		reset()
 	_restored = false
 	player.drive_speed = 0.0
+	player.enclosed = driving != "" and vehicles[driving].type == "car"
 	player.riding = not ticket.is_empty() and bool(ticket["riding"])
 	_last = player.position
 	if driving != "":

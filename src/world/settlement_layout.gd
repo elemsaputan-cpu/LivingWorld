@@ -29,28 +29,43 @@ func generate(data: WorldData) -> void:
 ## so no other building moves and existing saves stay valid.
 func _add_stations() -> void:
 	var config: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/world/transport.json"))
-	var jobs := {"police": 12, "fire": 12, "hospital": 30}
 	for station in config["stations"]:
-		var s: Dictionary = _data.settlement(station["settlement"])
-		var center: Vector2 = s["center"]
-		var best := {}
-		var best_distance := INF
-		for list in buildings_by_chunk.values():
-			for record in list:
-				if record["settlement"] != s["id"] or record["kind"] != "shop":
-					continue
-				var at: Vector3 = record["position"]
-				var distance := center.distance_squared_to(Vector2(at.x, at.z))
-				if distance < best_distance:
-					best_distance = distance
-					best = record
-		if best.is_empty():
-			continue
-		var kind: String = station["kind"]
-		totals[s["id"]]["jobs"] += int(jobs[kind]) - int(best["jobs"])
-		best["kind"] = kind
-		best["jobs"] = jobs[kind]
-		best["product"] = "public service"
+		_convert_shop(_data.settlement(station["settlement"]), station["kind"])
+	# Every settlement needs somewhere to register and somewhere to study.
+	for s in _data.settlements:
+		for kind in ["town_hall", "school"]:
+			if not _has_kind(s["id"], kind):
+				_convert_shop(s, kind)
+
+
+func _has_kind(settlement: String, kind: String) -> bool:
+	for list in buildings_by_chunk.values():
+		for record in list:
+			if record["settlement"] == settlement and record["kind"] == kind:
+				return true
+	return false
+
+
+func _convert_shop(s: Dictionary, kind: String) -> void:
+	var jobs := {"police": 12, "fire": 12, "hospital": 30, "town_hall": 15, "school": 15}
+	var center: Vector2 = s["center"]
+	var best := {}
+	var best_distance := INF
+	for list in buildings_by_chunk.values():
+		for record in list:
+			if record["settlement"] != s["id"] or record["kind"] != "shop":
+				continue
+			var at: Vector3 = record["position"]
+			var distance := center.distance_squared_to(Vector2(at.x, at.z))
+			if distance < best_distance:
+				best_distance = distance
+				best = record
+	if best.is_empty():
+		return
+	totals[s["id"]]["jobs"] += int(jobs[kind]) - int(best["jobs"])
+	best["kind"] = kind
+	best["jobs"] = jobs[kind]
+	best["product"] = "public service"
 
 
 func buildings_in_chunk(key: Vector2i) -> Array:

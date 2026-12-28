@@ -10,7 +10,6 @@ var transport: Transport
 var public_services: PublicServices
 var panel := PanelContainer.new()
 var _text := Label.new()
-var _action := Button.new()
 var _message := ""
 var _destination := 0
 var _timer := 0.0
@@ -28,7 +27,7 @@ func _ready() -> void:
 	var buttons := HFlowContainer.new()
 	column.add_child(buttons)
 	for entry in [
-		["Buy scooter", _scooter], ["Buy car", _car], ["Refuel", _refuel], ["Repair", _repair],
+		["Drive / Park", _drive], ["Buy scooter", _scooter], ["Buy car", _car], ["Refuel", _refuel], ["Repair", _repair],
 		["Tow to me", _tow], ["Sell vehicle", _sell], ["Next stop", _next], ["Take bus", _board], ["Register", _register],
 		["Claim benefit", _claim], ["Enroll", _enroll], ["Close", _toggle]]:
 		var button := Button.new()
@@ -43,42 +42,20 @@ func _ready() -> void:
 	_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	scroll.add_child(_text)
-	# One button for whatever can be done right here.
-	_action.custom_minimum_size = Vector2(200, 90)
-	_action.visible = false
-	_action.pressed.connect(_act)
-	hud.add_child(_action)
-	_action.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 32)
 
 
 func _process(delta: float) -> void:
 	_timer -= delta
-	if _timer > 0.0:
-		return
-	_timer = 0.3
-	var label := _action_label()
-	_action.visible = label != "" and not hud.panel_open
-	_action.text = label
-	if panel.visible:
+	if _timer <= 0.0 and panel.visible:
+		_timer = 0.3
 		_text.text = describe()
 
 
-func _action_label() -> String:
-	if transport.driving != "":
-		return "Park"
-	if not transport.ticket.is_empty():
-		return "Get off" if transport.ticket["riding"] else "Stop waiting"
-	return "Drive" if transport.near_own_vehicle() else ""
-
-
-func _act() -> void:
-	if transport.driving != "":
-		_message = transport.park()
-	elif not transport.ticket.is_empty():
-		_message = transport.get_off()
-	else:
-		_message = transport.drive()
-	_timer = 0.0
+## Drive or park from the panel, then close it to show the road.
+func _drive() -> void:
+	var message := transport.park() if transport.driving != "" else transport.drive()
+	_toggle()
+	hud.notify(message)
 
 
 func _chosen() -> String:
@@ -117,6 +94,7 @@ func describe() -> String:
 
 
 func _say(message: String) -> void:
+	hud.notify(message)
 	_message = message
 	_timer = 0.0
 

@@ -10,6 +10,8 @@ var world: World
 var hud: Hud
 var player: Player
 var destination := ""
+var target := Vector3.ZERO
+var arrive_within := 40.0
 var map := WorldMap.new()
 var _info := Label.new()
 var _speed_button: Button
@@ -31,8 +33,7 @@ func _ready() -> void:
 	_info.add_theme_color_override("font_outline_color", Color.BLACK)
 	_info.add_theme_constant_override("outline_size", 6)
 	hud.add_child(_info)
-	_info.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 24)
-	_info.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_info.position = Vector2(28.0, Hud.TOP_BAR_HEIGHT + 4.0)
 
 
 func _process(delta: float) -> void:
@@ -45,10 +46,19 @@ func _process(delta: float) -> void:
 
 
 func set_destination(id: String) -> void:
-	destination = id
-	map.route = _route_to(id)
-	map.visible = false
-	hud.panel_open = false
+	var s: Dictionary = world.data.settlement(id)
+	var center: Vector2 = s["center"]
+	guide_to(Vector3(center.x, float(s["elevation"]), center.y), s["name"], 40.0)
+
+
+## Road directions to any point.
+func guide_to(point: Vector3, title: String, within: float) -> void:
+	target = point
+	destination = title
+	arrive_within = within
+	map.route = world.roads.route(player.position, target)
+	if map.visible:
+		hud.toggle_panel(map)
 	_timer = 0.0
 
 
@@ -75,38 +85,34 @@ func describe(at: Vector3) -> String:
 	return "\n".join(lines)
 
 
-func _route_to(id: String) -> PackedVector3Array:
-	var center: Vector2 = world.data.settlement(id)["center"]
-	return world.roads.route(player.position, Vector3(center.x, float(world.data.settlement(id)["elevation"]), center.y))
-
-
 func _directions(at: Vector3) -> String:
-	var s := world.data.settlement(destination)
-	var center: Vector2 = s["center"]
-	if Vector2(at.x, at.z).distance_to(center) < 40.0:
-		return "Arrived at %s" % s["name"]
+	var away := Vector2(at.x - target.x, at.z - target.z).length()
+	if away < arrive_within:
+		return "Arrived: %s" % destination
 	var route := map.route
 	var nearest := 0
 	for i in route.size():
 		if at.distance_squared_to(route[i]) < at.distance_squared_to(route[nearest]):
 			nearest = i
 	if route.is_empty() or at.distance_to(route[nearest]) > 60.0:
-		map.route = _route_to(destination)
+		map.route = world.roads.route(at, target)
 		route = map.route
 		nearest = 0
-	if route.is_empty():
-		return "No route to %s" % s["name"]
-	var left := 0.0
-	for i in range(nearest, route.size() - 1):
-		left += route[i].distance_to(route[i + 1])
-	var target := route[mini(nearest + 3, route.size() - 1)] - at
-	var angle := wrapf(atan2(target.x, -target.z) + player.camera_yaw(), -PI, PI)
+	var left := away
+	var aim := target
+	if nearest + 3 < route.size():
+		left = 0.0
+		for i in range(nearest, route.size() - 1):
+			left += route[i].distance_to(route[i + 1])
+		aim = route[nearest + 3]
+	var toward := aim - at
+	var angle := wrapf(atan2(toward.x, -toward.z) + player.camera_yaw(), -PI, PI)
 	var turn := "straight ahead"
 	if absf(angle) > 2.4:
 		turn = "behind you"
 	elif absf(angle) > 0.4:
 		turn = "to your right" if angle > 0.0 else "to your left"
-	return "%s: %.1f km by road, %s" % [s["name"], left / 1000.0, turn]
+	return "%s: %d m, %s" % [destination, int(left), turn]
 
 
 func _toggle_map() -> void:

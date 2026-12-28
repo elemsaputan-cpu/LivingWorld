@@ -16,26 +16,121 @@ var _licence_panel: PanelContainer
 var _bar := HBoxContainer.new()
 ## True while a full-screen panel is open, so touches do not walk or look.
 var panel_open := false
+var menu_panel := PanelContainer.new()
+var _menu := HFlowContainer.new()
+var _actions := VBoxContainer.new()
+var _action_labels := PackedStringArray()
+var _toast := Label.new()
+var _toast_time := 0.0
+var _stick := Control.new()
 
 
 func _ready() -> void:
 	var bar := _bar
 	bar.position = Vector2(32, 24)
-	bar.add_theme_constant_override("separation", 12)
+	bar.add_theme_constant_override("separation", 8)
 	add_child(bar)
 	_clock_label = Label.new()
 	_clock_label.add_theme_font_size_override("font_size", 28)
 	bar.add_child(_clock_label)
-	_add_button(bar, "Save", _on_save)
-	_add_button(bar, "Load", _on_load)
-	_add_button(bar, "Licences", _toggle_licences)
+	_add_button(bar, "Menu", func() -> void: toggle_panel(menu_panel))
 	_status_label = Label.new()
 	_status_label.add_theme_font_size_override("font_size", 24)
 	bar.add_child(_status_label)
+	_stick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stick.draw.connect(_draw_stick)
+	add_child(_stick)
+	_actions.alignment = BoxContainer.ALIGNMENT_END
+	_actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_actions.add_theme_constant_override("separation", 14)
+	add_child(_actions)
+	_toast.add_theme_font_size_override("font_size", 28)
+	_toast.add_theme_color_override("font_outline_color", Color.BLACK)
+	_toast.add_theme_constant_override("outline_size", 8)
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_toast)
+	menu_panel.visible = false
+	menu_panel.add_to_group("hud_panels")
+	add_child(menu_panel)
+	menu_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_panel.offset_top = TOP_BAR_HEIGHT
+	menu_panel.add_child(_menu)
+	add_menu_item("Save", _on_save)
+	add_menu_item("Load", _on_load)
+	add_menu_item("Licences", _toggle_licences)
+	add_menu_item("Close", func() -> void: toggle_panel(menu_panel))
 
 
-func _process(_delta: float) -> void:
+func add_menu_item(text: String, action: Callable) -> void:
+	var button := _add_button(_menu, text, action)
+	button.custom_minimum_size = Vector2(260, 88)
+
+
+## A short message in the middle of the screen.
+func notify(text: String) -> void:
+	_toast.text = text
+	_toast_time = 5.0
+
+
+## Space lost to notches and rounded corners: left, top, right, bottom.
+func safe_margins() -> Vector4:
+	var window := Vector2(DisplayServer.window_get_size())
+	var safe := DisplayServer.get_display_safe_area()
+	if window.x <= 0.0 or window.y <= 0.0 or safe.size.x <= 0:
+		return Vector4.ZERO
+	var ratio := get_viewport().get_visible_rect().size / window
+	return Vector4(
+		clampf(safe.position.x * ratio.x, 0.0, 90.0), clampf(safe.position.y * ratio.y, 0.0, 60.0),
+		clampf((window.x - safe.end.x) * ratio.x, 0.0, 90.0), clampf((window.y - safe.end.y) * ratio.y, 0.0, 60.0))
+
+
+## The large context buttons at the bottom right. Rebuilt only when they change.
+func set_actions(list: Array) -> void:
+	var labels := PackedStringArray()
+	for entry in list:
+		labels.append(entry[0])
+	if labels == _action_labels:
+		return
+	_action_labels = labels
+	for child in _actions.get_children():
+		_actions.remove_child(child)
+		child.queue_free()
+	for entry in list:
+		var button := _add_button(_actions, entry[0], entry[1])
+		button.custom_minimum_size = Vector2(250, 92)
+		button.add_theme_font_size_override("font_size", 28)
+
+
+func action_labels() -> PackedStringArray:
+	return _action_labels
+
+
+func _draw_stick() -> void:
+	if panel_open:
+		return
+	var margins := safe_margins()
+	var base := _origin
+	if _move_finger == -1:
+		base = Vector2(180.0 + margins.x, _stick.get_viewport_rect().size.y - 170.0 - margins.w)
+	_stick.draw_circle(base, STICK_RADIUS, Color(1, 1, 1, 0.14))
+	_stick.draw_arc(base, STICK_RADIUS, 0.0, TAU, 48, Color(1, 1, 1, 0.5), 3.0)
+	_stick.draw_circle(base + move_vector * STICK_RADIUS, 44.0, Color(1, 1, 1, 0.55))
+
+
+func _process(delta: float) -> void:
 	_clock_label.text = GameClock.formatted()
+	var margins := safe_margins()
+	var view := get_viewport().get_visible_rect().size
+	_bar.position = Vector2(24.0 + margins.x, 20.0 + margins.y)
+	_actions.position = Vector2(view.x - 274.0 - margins.z, view.y - 440.0 - margins.w)
+	_actions.size = Vector2(250.0, 416.0)
+	_toast.position = Vector2(view.x * 0.22, view.y - 190.0 - margins.w)
+	_toast.size = Vector2(view.x * 0.5, 80.0)
+	_toast_time -= delta
+	_toast.visible = _toast_time > 0.0
+	_stick.queue_redraw()
 
 
 func _input(event: InputEvent) -> void:
@@ -45,6 +140,10 @@ func _input(event: InputEvent) -> void:
 		if event.pressed:
 			if event.position.y < TOP_BAR_HEIGHT:
 				return
+			# Touching a context button must not also turn the camera.
+			for button in _actions.get_children():
+				if button.get_global_rect().has_point(event.position):
+					return
 			var left: bool = event.position.x < get_viewport().get_visible_rect().size.x * 0.5
 			if left and _move_finger == -1:
 				_move_finger = event.index
@@ -99,18 +198,18 @@ func close_licences() -> void:
 func _add_button(parent: Control, text: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(108, 64)
+	button.custom_minimum_size = Vector2(100, 64)
 	button.pressed.connect(action)
 	parent.add_child(button)
 	return button
 
 
 func _on_save() -> void:
-	_status_label.text = "Saved" if SaveManager.save_game() else "Save failed"
+	notify("Saved" if SaveManager.save_game() else "Save failed")
 
 
 func _on_load() -> void:
-	_status_label.text = "Loaded" if SaveManager.load_game() else "No valid save"
+	notify("Loaded" if SaveManager.load_game() else "No valid save")
 
 
 func _toggle_licences() -> void:

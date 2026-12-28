@@ -61,3 +61,13 @@ Observed in CI: total household money rose from about 1.8 to 5.9 million in five
 50. Station sites are shops converted at world generation.
 51. Household vehicles return home at midnight wherever they were left.
 52. Route calculation happens when a figure first appears on a trip; many at once may cause a brief pause.
+
+## Player life (0.6.0)
+53. Unrun. Phone cost of animated figures is unmeasured; on-screen residents are limited to 18 (was 30).
+54. The character is stylised and low-poly; no facial animation, fingers or clothing shapes beyond colour.
+55. Residents have idle and walk only; riders appear as vehicle blocks.
+56. Needs do not run until a character is created.
+57. Sleeping and relaxing jump the clock; the game pauses briefly.
+58. Vehicles keep lanes and spacing visually; crossing traffic at junctions still overlaps, and there are no traffic lights.
+59. The first-person view hides hair and face only.
+60. In a save from 0.5.x, converted town halls and schools replace some shops.

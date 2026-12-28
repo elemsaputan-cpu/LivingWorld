@@ -1,5 +1,17 @@
 # Release Notes and Change Report
 
+## 0.6.0 - 28 December 2026 (player life, first part)
+Feedback fixes:
+- Vehicles and buses use opposite lanes and queue behind one another.
+- Driving: large DRIVE button, a Drive / Park button in Travel, and on-screen messages.
+- Town halls and schools exist in every settlement; Find marks them; buildings carry name boards.
+
+New: character model and creator, first/third person, needs, renting, chat, touch HUD.
+
+- **Added:** assets/characters/person.glb, tools/make_character.py, src/player/avatar.gd, src/life/life.gd, src/transport/lanes.gd, src/ui/{signs,creator_ui,player_ui}.gd, PLAYER_GUIDE.md.
+- **Removed:** no files. **Removed behaviour:** capsule figures; Save, Load and Licences buttons moved into Menu; the old floating Drive button.
+- **Modified:** see FILE_MANIFEST.md. 0.5.x saves load. Android version code 13.
+
 ## 0.5.2 - 27 December 2026 (build fix)
 - Fixed two faulty CI tests. **No game code changed.**
 - **Added:** none. **Removed:** none. **Modified:** see FILE_MANIFEST.md. Android version code 12.

@@ -72,6 +72,7 @@ func _ready() -> void:
 	_check_integrity(main)
 	await _check_transport(main)
 	await _check_travel_audit(main)
+	await _check_life(main)
 
 	if _failures == 0:
 		print("SMOKE TEST PASSED")
@@ -1042,6 +1043,176 @@ func _check_travel_audit(main: Node) -> void:
 			attended += 1 if seen.has(p.id) else 0
 	_check(attended > workers * 0.6, "%d of %d workers reached work over two days" % [attended, workers])
 	_check(books.audit() and economy.loan_error() == 0, "books balance after the travel audit")
+
+
+## The player's character, needs, home, actions and touch interface.
+func _check_life(main: Node) -> void:
+	var population = main.get_node("Population")
+	var economy = main.get_node("Economy")
+	var transport = main.get_node("Transport")
+	var life = main.get_node("Life")
+	var ui = main.get_node("PlayerUi")
+	var creator = main.get_node("CreatorUi")
+	var world_ui = main.get_node("WorldUi")
+	var signs = main.get_node("Signs")
+	var hud = main.get_node("Hud")
+	var world: Node3D = main.get_node("World")
+	var player: CharacterBody3D = main.get_node("Player")
+	var person = main.get_node("Player")
+	GameClock.apply_save_data({"total_minutes": 1440 * 10 + 600})
+	population.rebuild(30)
+	var books = economy.ledger
+
+	# The model, its skeleton and its animations.
+	var rigs: Array = person.avatar.find_children("*", "Skeleton3D", true, false)
+	_check(rigs.size() == 1 and rigs[0].get_bone_count() >= 12, "character has a skeleton")
+	var clips := true
+	for clip in ["idle", "walk", "run", "sit"]:
+		clips = clips and person.avatar.animation != null and person.avatar.animation.has_animation(clip)
+	_check(clips, "idle, walk, run and sit animations")
+	var parts := true
+	for part in ["skin", "shirt", "pants", "shoes", "hair_short", "hair_long", "hair_bun", "hair_curly"]:
+		parts = parts and person.avatar.mesh(part) != null
+	_check(parts, "appearance parts present")
+
+	_check(creator.panel.visible and not life.created, "new players are asked to create a character")
+	var shirt: Color = person.avatar.mesh("shirt").material_override.albedo_color
+	creator._cycle("shirt")
+	creator._name.text = "Tala Cruz"
+	creator.confirm()
+	_check(life.created and life.full_name == "Tala Cruz" and not creator.panel.visible, "character created")
+	_check(person.avatar.mesh("shirt").material_override.albedo_color != shirt, "clothing choice applied")
+
+	ui._switch_view()
+	_check(person.camera_distance() == 0.0 and not person.avatar.mesh("hair_short").visible, "first-person view")
+	ui._switch_view()
+	_check(person.camera_distance() > 3.0 and person.avatar.mesh("hair_short").visible, "third-person view")
+
+	var town: Vector3 = transport.stop_position("talisay")
+	await _teleport(world, player, town + Vector3(0.0, 1.2, 14.0))
+	Input.action_press("ui_up")
+	for i in 30:
+		await get_tree().physics_frame
+	_check(person.avatar._playing == "walk", "walking is animated")
+	Input.action_release("ui_up")
+	for i in 30:
+		await get_tree().physics_frame
+	_check(person.avatar._playing == "idle", "standing is animated")
+
+	# Needs and their consequences.
+	GameClock.advance(200)
+	_check(life.needs["hunger"] < 90.0 and life.needs["thirst"] < 90.0, "needs fall with time")
+	economy.player_food = 0
+	_check(life.eat().begins_with("You have no meals"), "cannot eat without food")
+	economy.player_food = 1
+	var hunger: float = life.needs["hunger"]
+	life.needs["hunger"] = 30.0
+	life.eat()
+	_check(life.needs["hunger"] == 70.0 and economy.player_food == 0 and hunger > 0.0, "eating uses a meal")
+	life.needs["energy"] = 5.0
+	life.change("energy", 0.0)
+	_check(person.speed_factor < 1.0 and not person.can_run and not life.can_work(), "exhaustion slows, stops running and work")
+	life.needs["energy"] = 80.0
+	life.needs["hygiene"] = 10.0
+	life.change("energy", 0.0)
+	var any_job: String = economy.listings(player.position, 1)[0]
+	_check(economy.apply_for_job(any_job) == "Wash before applying for a job", "hygiene matters to employers")
+
+	# Finding public buildings.
+	var served := 0
+	for s in world.data.settlements:
+		var found := {}
+		for list in world.layout.buildings_by_chunk.values():
+			for record in list:
+				if record["settlement"] == s["id"]:
+					found[record["kind"]] = true
+		served += 1 if found.has("town_hall") and found.has("school") else 0
+	_check(served == 10, "every settlement has a town hall and a school")
+	_check(ui.find("Town hall", "town_hall") and world_ui.destination == "Town hall", "finds the nearest town hall")
+	_check(not world_ui.map.route.is_empty() and signs.beacon.visible, "route and beacon shown")
+
+	# Renting a home and living in it.
+	books.transfer("world", "player:wallet", 20000, "test funds")
+	var house: Dictionary = life.nearest_building("house", true)
+	var home_id: String = house["id"]
+	await _teleport(world, player, house["position"] + Vector3(0.0, 1.2, 0.0))
+	signs.refresh()
+	var vacant: int = world.services.vacancies(home_id)
+	_check(life.rent(home_id).begins_with("This is now your home"), "home rented with a deposit")
+	_check(life.home == home_id and world.services.vacancies(home_id) == vacant - 1, "home is occupied")
+	var offered: Array = []
+	for entry in ui.actions():
+		offered.append(entry[0])
+	_check("Sleep" in offered and "Wash" in offered, "home offers sleep and washing")
+	life.needs["energy"] = 20.0
+	var before_sleep := GameClock.total_minutes
+	life.sleep()
+	_check(life.needs["energy"] > 40.0 and GameClock.total_minutes - before_sleep >= 120, "sleeping restores energy and time passes")
+	life.shower()
+	_check(life.needs["hygiene"] > 99.0, "washing restores hygiene")
+	life.needs["thirst"] = 10.0
+	life.drink()
+	_check(life.needs["thirst"] >= 69.0, "drinking restores thirst")
+	var rent_paid: int = books.total("rent")
+	life.daily()
+	_check(books.total("rent") > rent_paid, "rent is charged")
+
+	# Out in the town.
+	var park := {}
+	var shop := {}
+	for list in world.layout.buildings_by_chunk.values():
+		for record in list:
+			if record["settlement"] == "talisay" and record["kind"] == "park" and park.is_empty():
+				park = record
+			if record["settlement"] == "talisay" and record["kind"] == "shop" and shop.is_empty():
+				shop = record
+	await _teleport(world, player, park["position"] + Vector3(0.0, 1.2, 3.0))
+	life.needs["fun"] = 20.0
+	life.relax()
+	_check(life.needs["fun"] > 50.0, "a park restores recreation")
+	await _teleport(world, player, shop["position"] + Vector3(0.0, 1.2, 0.0))
+	life.needs["hunger"] = 20.0
+	_check(life.buy_meal().begins_with("You bought a meal") and life.needs["hunger"] > 50.0, "buys a meal at a shop")
+	var friend = population.people.values()[5]
+	await _teleport(world, player, population.position_of(friend) + Vector3(1.0, 1.2, 0.0))
+	player.position = population.position_of(friend) + Vector3(1.0, 1.2, 0.0)
+	population.retier()
+	_check(life.chat().begins_with("You chatted") and life.friends.size() == 1, "talking to a resident builds friendship")
+
+	var hospital: Dictionary = life.nearest_building("hospital")
+	var fees: int = books.total("medical fee")
+	life.needs["health"] = 1.0
+	GameClock.advance(1)
+	_check(life.needs["health"] >= 60.0 and books.total("medical fee") > fees, "collapse means hospital and a bill")
+	_check(player.position.distance_to(hospital["position"]) < 80.0, "wakes at a hospital")
+
+	# The drive button appears on screen after buying.
+	await _teleport(world, player, town + Vector3(0.0, 1.2, 14.0))
+	transport.buy("scooter")
+	for i in 40:
+		await get_tree().process_frame
+	_check("DRIVE" in hud.action_labels(), "a DRIVE button is offered beside the vehicle")
+
+	var lanes: GDScript = load("res://src/transport/lanes.gd")
+	lanes.forget()
+	var north: Vector3 = lanes.place(Vector3.ZERO, Vector3.FORWARD, 4.0)
+	var south: Vector3 = lanes.place(Vector3.ZERO, Vector3.BACK, 4.0)
+	var behind: Vector3 = lanes.place(Vector3.ZERO, Vector3.FORWARD, 4.0)
+	_check(north.distance_to(south) >= 4.0, "opposing vehicles use separate lanes")
+	_check(north.distance_to(behind) >= 3.0, "a following vehicle keeps its distance")
+
+	DirAccess.remove_absolute(TEST_PATH)
+	DirAccess.remove_absolute(TEST_PATH + ".bak")
+	_check(SaveManager.save_game(TEST_PATH), "life saves")
+	life.full_name = "Changed"
+	life.home = ""
+	life.needs["fun"] = 1.0
+	_check(SaveManager.load_game(TEST_PATH), "life loads")
+	_check(life.full_name == "Tala Cruz" and life.home == home_id and life.needs["fun"] > 1.0 and life.look["shirt"] == 1, "identity, home, needs and looks restored")
+	_check(books.audit() and economy.loan_error() == 0, "books balance after daily life")
+	life.leave_home()
+	life.created = false
+	DirAccess.remove_absolute(TEST_PATH)
 
 
 func _teleport(world: Node3D, player: CharacterBody3D, at: Vector3) -> void:

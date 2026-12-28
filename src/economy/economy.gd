@@ -37,6 +37,8 @@ var world: Node3D
 ## set by the transport and public service nodes when they join
 var transport: Node
 var services: Node
+## the player's needs and home, when present
+var life: Node
 var player_education := 2
 var population: Population
 var ledger := Ledger.new()
@@ -117,6 +119,8 @@ func reset() -> void:
 		services.reset()
 	if transport != null:
 		transport.reset()
+	if life != null:
+		life.reregister()
 
 
 ## Gives each household its accounts. A debt from an old save becomes a loan.
@@ -399,6 +403,8 @@ func close_day(day: int) -> void:
 		transport.daily(day)
 	if services != null:
 		services.daily()
+	if life != null:
+		life.daily()
 	_manage(day)
 	ledger.prune_keys()
 
@@ -711,6 +717,8 @@ func apply_for_job(id: String) -> String:
 	if player_job != "":
 		return "Resign from your job first"
 	var record: Dictionary = world.services.record(id)
+	if life != null and not life.presentable():
+		return "Wash before applying for a job"
 	if record.is_empty() or not is_hiring(id) or player_education < int(EDUCATION_NEEDED.get(record["kind"], 0)):
 		return "Application refused"
 	if not world.services.hire(id, "player"):
@@ -760,7 +768,7 @@ func _on_minute(now: int) -> void:
 	if player_job == "" or not NetSession.is_authority():
 		return
 	var minute := now % 1440
-	if minute >= 480 and minute < 1020 and world.building_at(population.player.position).get("id", "") == player_job:
+	if minute >= 480 and minute < 1020 and (life == null or life.can_work()) and world.building_at(population.player.position).get("id", "") == player_job:
 		player_due += player_wage() / 60.0
 		player_minutes += 1
 		player_worked = true

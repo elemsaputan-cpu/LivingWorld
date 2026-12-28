@@ -1,6 +1,7 @@
 extends CharacterBody3D
 ## Third-person character. Touch input comes from the HUD; arrow keys work on desktop.
 
+const Avatar := preload("res://src/player/avatar.gd")
 const SPEED := 4.5
 const MODES := ["Walk", "Run"]
 const MODE_SPEEDS := [SPEED, 9.0]
@@ -15,6 +16,14 @@ var mode := 0
 ## set by the transport system while in a vehicle or on a bus
 var drive_speed := 0.0
 var riding := false
+## true inside a car or bus, where the figure is not drawn
+var enclosed := false
+var speed_factor := 1.0
+var can_run := true
+var avatar: Avatar
+var _arm: SpringArm3D
+var _camera: Camera3D
+var _first_person := false
 var _pivot: Node3D
 var _spawn_position := Vector3.ZERO
 
@@ -31,12 +40,9 @@ func _ready() -> void:
 	collider.shape = shape
 	add_child(collider)
 
-	var mesh := CapsuleMesh.new()
-	mesh.radius = 0.35
-	mesh.height = 1.8
-	var visual := MeshInstance3D.new()
-	visual.mesh = mesh
-	add_child(visual)
+	avatar = Avatar.new()
+	avatar.position.y = -0.9
+	add_child(avatar)
 
 	_pivot = Node3D.new()
 	_pivot.position.y = 0.8
@@ -51,6 +57,9 @@ func _ready() -> void:
 	camera.far = 1200.0
 	arm.add_child(camera)
 
+	_arm = arm
+	_camera = camera
+
 	if hud != null:
 		hud.look_dragged.connect(_on_look_dragged)
 
@@ -59,17 +68,21 @@ func _physics_process(delta: float) -> void:
 	# On a bus the transport system moves the player.
 	if riding:
 		velocity = Vector3.ZERO
+		_animate()
 		return
 	var input := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if hud != null and hud.move_vector != Vector2.ZERO:
 		input = hud.move_vector
 	var direction := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, _pivot.rotation.y)
-	var speed: float = drive_speed if drive_speed > 0.0 else float(MODE_SPEEDS[mode])
+	var speed: float = drive_speed
+	if speed <= 0.0:
+		speed = (float(MODE_SPEEDS[mode]) if can_run else SPEED) * speed_factor
 	velocity.x = direction.x * speed
 	velocity.z = direction.z * speed
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
 	move_and_slide()
 	_keep_in_world()
+	_animate()
 
 
 ## Swim at the surface, stay inside the map and recover from falling through ground.
@@ -95,6 +108,33 @@ func mode_name() -> String:
 
 func camera_yaw() -> float:
 	return _pivot.rotation.y
+
+
+func _animate() -> void:
+	avatar.visible = not enclosed and not riding
+	var flat := Vector2(velocity.x, velocity.z).length()
+	if drive_speed > 0.0:
+		avatar.play("sit")
+		avatar.rotation.y = _pivot.rotation.y
+		return
+	avatar.play("idle" if flat < 0.3 else ("walk" if flat < 6.0 else "run"))
+	if _first_person:
+		avatar.rotation.y = _pivot.rotation.y
+	elif flat > 0.3:
+		avatar.rotation.y = atan2(-velocity.x, -velocity.z)
+
+
+func set_first_person(enabled: bool) -> void:
+	_first_person = enabled
+	_arm.spring_length = 0.0 if enabled else 4.5
+	_pivot.position.y = 0.76 if enabled else 0.8
+	_camera.position = Vector3(0.0, 0.0, -0.12) if enabled else Vector3.ZERO
+	_camera.near = 0.08 if enabled else 0.05
+	avatar.set_head_visible(not enabled)
+
+
+func camera_distance() -> float:
+	return _arm.spring_length
 
 
 func _on_look_dragged(relative: Vector2) -> void:
