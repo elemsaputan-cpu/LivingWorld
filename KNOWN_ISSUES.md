@@ -4,7 +4,7 @@
 2. Chunks build on the main thread. Expect stutter when crossing chunk edges, especially driving in the city.
 3. Buildings appear and change detail visibly; settlements are hidden beyond about 700 m.
 4. Only ground floors can be entered; no stairs or usable doors. Furniture is not interactive.
-5. Drive is a speed mode, not a vehicle. Run/Drive are for testing travel.
+5. Run is faster than realistic; driving needs an owned vehicle.
 6. Navigation is a road graph; there is no off-road or indoor pathfinding.
 7. Occlusion culling likely gains little: only upper floors of tall buildings occlude.
 8. Homes and jobs are unbalanced between settlements (e.g. Talisay has few jobs).
@@ -47,3 +47,16 @@
 39. Profit is cash-based, so a large restock can show as a loss day and count toward layoffs.
 40. A tampered save with internally consistent books (all accounts still summing to zero) is not detected. Saves are not signed or encrypted.
 41. Price elasticity applies to town sales only; individually simulated households buy at any price they can afford.
+
+## Transport and services (0.5.0)
+42. Unrun; phone cost and balance are unmeasured.
+43. Vehicles are plain boxes with no collision. The player can drive through traffic and off-road, and clips into walls like walking.
+44. No traffic lights, junction priority or vehicle-to-vehicle avoidance.
+45. Parked vehicles do not take physical space; lot capacity is a count.
+46. The forecourt rule (20 m around each centre) is invisible in the world.
+47. Buses have unlimited seats; residents' bus rides are not tied to a specific scheduled bus.
+48. Station staff are on duty around the clock; responders have no visible crew.
+49. Fires have no flames and patients no ambulance interior; effects are money, health and messages.
+50. Station sites are shops converted at world generation.
+51. Household vehicles return home at midnight wherever they were left.
+52. Route calculation happens when a figure first appears on a trip; many at once may cause a brief pause.

@@ -54,11 +54,12 @@ static func choose(p: Person, h: Household, now: int, places: Dictionary, job_ki
 	var young := p.stage() == "young child"
 	if p.thirst < 30.0:
 		return ["drink", here, 5]
-	if p.energy < 10.0 or (night and p.energy < 92.0):
+	var busy: bool = is_at_work_hours(p, job_kind, now, int(places.get("commute", 0))) and places.get("work", "") != ""
+	# Someone with an early journey gets up for it unless exhausted.
+	if p.energy < 10.0 or (night and p.energy < 92.0 and not (busy and p.energy > 30.0)):
 		return ["sleep", home, 60]
 	if p.health < 40.0 and not young and places.get("clinic", "") != "":
 		return ["see a doctor", places["clinic"], 45]
-	var busy: bool = is_at_work_hours(p, job_kind, now, int(places.get("commute", 0))) and places.get("work", "") != ""
 	var mealtime := (minute >= 360 and minute < 480) or (minute >= 690 and minute < 810) or (minute >= 1080 and minute < 1200)
 	if p.hunger < 30.0 or (mealtime and p.hunger < 65.0):
 		if busy and p.location == places["work"]:
@@ -70,6 +71,10 @@ static func choose(p: Person, h: Household, now: int, places: Dictionary, job_ki
 		return ["eat", home, 30]
 	if busy:
 		# The block ends with the shift, so nobody is paid for time after it.
+		var starts: int = SCHOOL_FROM if p.stage() == "student" else int(shift(p, job_kind)[0])
+		# Arriving early is waiting, not paid work.
+		if minute < starts and p.location == places["work"]:
+			return ["rest", places["work"], maxi(starts - minute, 1)]
 		var ends: int = SCHOOL_TO if p.stage() == "student" else int(shift(p, job_kind)[1])
 		return ["study at school" if p.stage() == "student" else "work", places["work"], clampi(ends - minute, 5, 60)]
 	if night:

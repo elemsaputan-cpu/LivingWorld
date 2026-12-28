@@ -1,5 +1,16 @@
 # Release Notes and Change Report
 
+## 0.5.1 - 27 December 2026 (transport audit)
+- Fixes listed in TRANSPORT_AUDIT_REPORT.md. New: sell vehicle.
+- **Added:** TRANSPORT_AUDIT_REPORT.md. **Removed:** none. **Modified/replaced:** see FILE_MANIFEST.md.
+- 0.4.1 and 0.5.0 saves load. Android version code 11. CI time limits raised for longer tests.
+
+## 0.5.0 - 27 December 2026 (transport and public services)
+- **Added:** data/world/transport.json, src/transport/ (3 scripts), src/services/public_services.gd, src/ui/transport_ui.gd, TRANSPORT_GUIDE.md.
+- **Removed:** no files. **Removed behaviour:** the free Drive speed, replaced by owned vehicles.
+- **Changed:** 13 central shops become police, fire and hospital buildings. Residents pay to travel and trip times differ by mode.
+- 0.4.1 saves load; vehicles and stations are set up afresh. Android version code 10.
+
 ## 0.4.1 - 27 December 2026 (economic audit)
 - Fixes listed in ECONOMY_AUDIT_REPORT.md.
 - **Added:** ECONOMY_AUDIT_REPORT.md. **Removed:** none. **Modified/replaced:** see FILE_MANIFEST.md.

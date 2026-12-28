@@ -1,3 +1,56 @@
+# Testing Report - 0.5.1
+
+## Performed (no Godot available)
+| Check | Result |
+|---|---|
+| tools/validate_project.py, workflow shell syntax, ZIP against source | pass |
+| Python copy of 0.5.0 same-settlement routes, 1,500 samples | 7 cross water; 0 pass through other buildings |
+| Python copy of 0.5.0 lane drawing | sideways position alternates between +2.2 and -2.2 m |
+
+The 0.5.1 route and drawing fixes have **not** been re-measured: the road-graph fallback is not reproduced outside Godot.
+
+## Written for CI, not yet run
+All earlier tests, plus: every bus leg connected; 40 homes to work, shop, hospital and school checked for arrival, water and buildings; one driver per car; overnight repair; no indoor driving; legal and illegal parking; selling; skipped bus; restaffing; distant patients; workers reaching work.
+
+## Not verified
+Compilation, APK, appearance of traffic, phone performance.
+
+## Phone checklist
+1. Vehicles passing you move smoothly in one lane.
+2. Drive: you cannot enter buildings; water stalls you.
+3. Park at a yellow post: no fine. Park on a highway: fine.
+4. Take a bus; sell and rebuy a vehicle.
+5. Watch residents near the river in Marisol: they cross on bridges.
+6. Save, reopen, Load.
+7. Report FPS at the same Talisay spot, slowest population minute and any pauses.
+
+---
+Earlier reports for reference:
+
+# Testing Report - 0.5.0
+
+## Previous version (reported by owner)
+0.4.1 built and passed the phone checklist at 80 FPS, books balanced.
+
+## Performed now (no Godot available)
+tools/validate_project.py (including transport data), manual code review, workflow shell syntax and ZIP comparison: pass. **No transport or service behaviour was executed or simulated.**
+
+## Written for CI, not yet run
+All earlier tests, plus: staffed stations; resident mode choice and charges; vehicle purchase; driving with real input; fuel, repair and parking; a full bus journey; theft, fire and medical response; schools with and without teachers; enrolment; ten days of resident trips; money flows; balanced books; vehicle save/load.
+
+## Phone checklist
+1. Earlier features work; your save loads.
+2. Buy a scooter, Drive, Park; fuel and condition fall; refuel and repair at a yellow post.
+3. Take a bus from Talisay to Bagong Silang; fare charged once; you arrive.
+4. See residents on vehicles and buses passing.
+5. Enrol at a school; register at a town hall.
+6. Watch the Travel panel for emergencies being resolved.
+7. Save, reopen, Load: vehicle, fuel and money unchanged.
+8. Report FPS (same Talisay spot), slowest build, slowest population minute and any midnight pause.
+
+---
+Earlier reports for reference:
+
 # Testing Report - 0.4.1
 
 ## Performed (no Godot available)

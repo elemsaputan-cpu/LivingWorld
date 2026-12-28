@@ -15,8 +15,8 @@ const FULL_RADIUS := 160.0
 const SIMPLE_RADIUS := 900.0
 const FULL_LIMIT := 80
 const DAYS_PER_YEAR := 60.0
-const WAGES := {"shop": 70, "market": 75, "office": 120, "factory": 85, "warehouse": 80, "barn": 65, "field": 65, "school": 100, "clinic": 110, "town_hall": 100}
-const SKILLS := {"shop": "trade", "market": "trade", "office": "administration", "factory": "manufacturing", "warehouse": "logistics", "barn": "farming", "field": "farming", "school": "teaching", "clinic": "care", "town_hall": "administration"}
+const WAGES := {"shop": 70, "market": 75, "office": 120, "factory": 85, "warehouse": 80, "barn": 65, "field": 65, "school": 100, "clinic": 110, "town_hall": 100, "police": 110, "fire": 105, "hospital": 130}
+const SKILLS := {"shop": "trade", "market": "trade", "office": "administration", "factory": "manufacturing", "warehouse": "logistics", "barn": "farming", "field": "farming", "school": "teaching", "clinic": "care", "town_hall": "administration", "police": "public safety", "fire": "public safety", "hospital": "care"}
 
 var world: Node3D
 var player: Node3D
@@ -25,6 +25,7 @@ var households := {}
 var tiers := {}
 ## set by the economy node when it joins the scene
 var economy: Node
+var transport: Node
 const NEW_COUNTERS := {"wages_paid": 0.0, "meals_bought": 0, "trips": 0, "friendships": 0, "career_moves": 0, "layoffs": 0}
 var counters := NEW_COUNTERS.duplicate()
 var households_per_settlement := Generator.HOUSEHOLDS_PER_SETTLEMENT
@@ -191,7 +192,10 @@ func _simulate(p: Person, now: int) -> void:
 		p.next_minutes = choice[2]
 		p.activity = "travel"
 		p.depart = now
-		p.arrive = now + Travel.minutes(Travel.estimate(record(p.from_location), record(target)))
+		if transport != null:
+			p.arrive = now + transport.begin_trip(p, h, record(p.from_location), record(target))
+		else:
+			p.arrive = now + Travel.minutes(Travel.estimate(record(p.from_location), record(target)))
 		counters["trips"] += 1
 
 
@@ -212,9 +216,13 @@ func _apply_time(p: Person, h: Household, now: int, elapsed: int) -> void:
 		"work":
 			_work(p, h, elapsed)
 		"study", "study at school":
-			_learn(p, elapsed)
+			# A school without teachers teaches nothing.
+			if p.activity == "study" or world.services.open_jobs(p.location) < int(record(p.location).get("jobs", 0)):
+				_learn(p, elapsed)
 			if p.activity == "study at school":
 				_meet(p, elapsed * 0.1)
+		"hospital care":
+			p.health = minf(p.health + elapsed * 0.5, 100.0)
 		"see a doctor":
 			p.health = minf(p.health + elapsed * 1.0, 100.0)
 	if p.hunger < 5.0 or p.energy < 5.0:
@@ -317,18 +325,26 @@ func _average(p: Person, now: int) -> void:
 	var h: Household = households[p.household]
 	var elapsed := clampi(now - p.updated, 0, 180)
 	p.updated = now
+	# A patient stays in hospital until treatment ends, however far away.
+	if p.activity == "hospital care" and now < p.until:
+		p.health = minf(p.health + elapsed * 0.5, 100.0)
+		return
 	_leave(p)
 	var minute := now % 1440
 	var work := _workplace(p)
 	var busy := work != "" and Routine.is_at_work_hours(p, record(p.job).get("kind", ""), now)
 	var night := minute >= Routine.SLEEP_FROM or minute < Routine.SLEEP_TO
 	p.activity = "sleep" if night else ("work" if busy and p.job != "" else ("study at school" if busy else "rest"))
+	var previous := p.location
 	p.location = work if busy else h.home
+	# Far residents change place at once, but still pay their way there.
+	if transport != null and previous != p.location and not record(previous).is_empty() and not record(p.location).is_empty():
+		transport.begin_trip(p, h, record(previous), record(p.location))
 	p.until = now
 	_enter(p)
 	if p.activity == "work":
 		_work(p, h, elapsed)
-	elif p.activity == "study at school":
+	elif p.activity == "study at school" and world.services.open_jobs(p.location) < int(record(p.location).get("jobs", 0)):
 		_learn(p, elapsed)
 	# Far away, recovery, chores and errands are averaged rather than acted out.
 	if p.hunger > 20.0:
@@ -454,7 +470,7 @@ func _best_job(p: Person, h: Household, options: Array) -> String:
 		if world.services.open_jobs(id) <= 0 or (economy != null and not economy.is_hiring(id)):
 			continue
 		var building := record(id)
-		if building["kind"] in ["office", "school", "clinic", "town_hall"] and p.education < 2:
+		if building["kind"] in ["office", "school", "clinic", "town_hall", "police", "fire", "hospital"] and p.education < 2:
 			continue
 		var cost: float = Travel.estimate(home, building) - WAGES.get(building["kind"], 60) * 2.0
 		if cost < best_cost:
@@ -475,6 +491,8 @@ func _index_places() -> void:
 					_places["work_in"][building["settlement"]] = []
 				_places["work_in"][building["settlement"]].append(id)
 			var group := "shop" if kind == "market" else kind
+			if group == "hospital":
+				group = "clinic"
 			if group in ["shop", "park", "clinic", "school"]:
 				if not _places[group].has(building["settlement"]):
 					_places[group][building["settlement"]] = []
@@ -526,7 +544,10 @@ func _places_for(p: Person, h: Household) -> Dictionary:
 	var work := _workplace(p)
 	var commute := 0
 	if work != "" and not record(work).is_empty():
-		commute = Travel.minutes(Travel.estimate(record(h.home), record(work)))
+		if transport != null:
+			commute = transport.estimate_minutes(p, h, record(h.home), record(work))
+		else:
+			commute = Travel.minutes(Travel.estimate(record(h.home), record(work)))
 	return {
 		"work": work, "commute": commute, "friend": friend,
 		"shop": _nearest("shop", h.home), "park": _nearest("park", h.home), "clinic": _nearest("clinic", h.home),
@@ -542,6 +563,43 @@ func _enter(p: Person) -> void:
 func _leave(p: Person) -> void:
 	if _occupants.has(p.location):
 		_occupants[p.location].erase(p.id)
+
+
+## Moves a suitable nearby resident into a public post.
+func recruit_public(building: String) -> bool:
+	if world.services.open_jobs(building) <= 0:
+		return false
+	var best: Person = null
+	var best_cost := INF
+	for p in people.values():
+		if p.stage() != "adult" or p.education < 2:
+			continue
+		if p.job != "" and record(p.job).get("kind", "") in ["school", "clinic", "town_hall", "police", "fire", "hospital"]:
+			continue
+		var cost := Travel.estimate(record(households[p.household].home), record(building))
+		if cost < best_cost:
+			best_cost = cost
+			best = p
+	if best == null:
+		return false
+	_separate(best)
+	world.services.quit(best.id)
+	if not world.services.hire(building, best.id):
+		best.job = ""
+		return false
+	best.job = building
+	best.wage = WAGES[record(building)["kind"]]
+	best.remember(_day + 1, "joined the %s service" % record(building)["kind"])
+	return true
+
+
+## Takes a patient into hospital.
+func admit(p: Person, hospital: String) -> void:
+	_leave(p)
+	p.location = hospital
+	p.activity = "hospital care"
+	p.until = GameClock.total_minutes + 60
+	_enter(p)
 
 
 ## Re-records homes and jobs in the building registry.

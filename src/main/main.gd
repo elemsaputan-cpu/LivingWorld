@@ -10,6 +10,10 @@ const Crowd := preload("res://src/population/crowd.gd")
 const PeopleUi := preload("res://src/ui/people_ui.gd")
 const Economy := preload("res://src/economy/economy.gd")
 const EconomyUi := preload("res://src/ui/economy_ui.gd")
+const Transport := preload("res://src/transport/transport.gd")
+const PublicServices := preload("res://src/services/public_services.gd")
+const TransportView := preload("res://src/transport/transport_view.gd")
+const TransportUi := preload("res://src/ui/transport_ui.gd")
 
 
 func _ready() -> void:
@@ -63,3 +67,26 @@ func _ready() -> void:
 	economy_ui.hud = hud
 	economy_ui.economy = economy
 	add_child(economy_ui)
+
+	var transport := Transport.new()
+	transport.name = "Transport"
+	transport.setup(world, population, economy, player)
+	add_child(transport)
+
+	var public_services := PublicServices.new()
+	public_services.name = "PublicServices"
+	public_services.setup(world, population, economy)
+	add_child(public_services)
+
+	var view := TransportView.new()
+	view.name = "TransportView"
+	view.transport = transport
+	view.public_services = public_services
+	add_child(view)
+
+	var transport_ui := TransportUi.new()
+	transport_ui.name = "TransportUi"
+	transport_ui.hud = hud
+	transport_ui.transport = transport
+	transport_ui.public_services = public_services
+	add_child(transport_ui)

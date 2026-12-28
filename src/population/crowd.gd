@@ -62,7 +62,8 @@ func path_for(p: Person) -> PackedVector3Array:
 		var to := population.record(p.location)
 		if from.is_empty() or to.is_empty():
 			return PackedVector3Array()
-		_paths[p.id] = [key, Travel.build(population.world, from, to)]
+		var built := Travel.build(population.world, from, to)
+		_paths[p.id] = [key, built, Travel.distances(built)]
 	return _paths[p.id][1]
 
 
@@ -70,11 +71,28 @@ func position_of(p: Person) -> Vector3:
 	if p.activity == "travel":
 		var path := path_for(p)
 		if not path.is_empty():
-			return Travel.point_along(path, (GameClock.now_precise() - p.depart) / maxf(p.arrive - p.depart, 1.0))
+			return Travel.point_at(path, _paths[p.id][2], _fraction(p))
 	var at := population.position_of(p)
 	# Spread people out inside a building so they do not stand in one spot.
 	var spread := absi(hash(p.id))
 	return at + Vector3((spread % 7 - 3) * 0.55, 0, ((spread >> 4) % 5 - 2) * 0.55)
+
+
+func _fraction(p: Person) -> float:
+	return (GameClock.now_precise() - p.depart) / maxf(p.arrive - p.depart, 1.0)
+
+
+## Direction of travel taken from the route itself, a little way ahead.
+func _heading(p: Person) -> Vector3:
+	var path := path_for(p)
+	if path.is_empty():
+		return Vector3.ZERO
+	var total: PackedFloat32Array = _paths[p.id][2]
+	var now := _fraction(p)
+	var step := 1.0 / maxf(total[total.size() - 1], 1.0)
+	var heading := Travel.point_at(path, total, now + step) - Travel.point_at(path, total, now - step)
+	heading.y = 0.0
+	return heading.normalized()
 
 
 func _choose() -> void:
@@ -98,17 +116,24 @@ func _choose() -> void:
 
 func _place(avatar: Node3D, p: Person) -> void:
 	var at := position_of(p)
-	var driving := false
-	if p.activity == "travel":
-		driving = Travel.ride(Travel.estimate(population.record(p.from_location), population.record(p.location)))
-	var move := at - avatar.position
-	move.y = 0.0
-	if move.length_squared() > 0.0001 and move.length_squared() < 100.0:
-		avatar.rotation.y = atan2(-move.x, -move.z)
+	var driving: bool = p.activity == "travel" and p.mode != "walk"
+	var heading := _heading(p) if p.activity == "travel" else Vector3.ZERO
+	if driving and heading != Vector3.ZERO:
+		# Keep to the right-hand lane.
+		at += Vector3(-heading.z, 0.0, heading.x) * 2.2
+		var gap := population.player.position - at
+		# Traffic stops rather than drive through the player. A figure just taken
+		# from the pool is placed first, so it never freezes where another stood.
+		if avatar.get_meta("who", "") == p.id and Vector2(gap.x, gap.z).length() < 4.0 and gap.dot(heading) > 0.0:
+			return
+	avatar.set_meta("who", p.id)
+	if heading != Vector3.ZERO:
+		avatar.rotation.y = atan2(-heading.x, -heading.z)
 	avatar.position = at
 	avatar.get_child(0).visible = not driving
 	avatar.get_child(1).visible = not driving
 	avatar.get_child(2).visible = driving
+	avatar.get_child(2).scale = Vector3.ONE * (0.45 if p.mode == "scooter" else (1.25 if p.mode == "bus" else 1.0))
 	var tag: Label3D = avatar.get_child(3)
 	var text := "%s\n%s" % [p.first_name, p.activity]
 	if tag.text != text:

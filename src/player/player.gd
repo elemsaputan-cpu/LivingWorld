@@ -2,8 +2,8 @@ extends CharacterBody3D
 ## Third-person character. Touch input comes from the HUD; arrow keys work on desktop.
 
 const SPEED := 4.5
-const MODES := ["Walk", "Run", "Drive"]
-const MODE_SPEEDS := [SPEED, 9.0, 24.0]
+const MODES := ["Walk", "Run"]
+const MODE_SPEEDS := [SPEED, 9.0]
 const WORLD_FORMAT := 2
 const SWIM_HEIGHT := -0.8
 const GRAVITY := 9.8
@@ -12,6 +12,9 @@ const LOOK_SENSITIVITY := 0.005
 var hud: CanvasLayer
 var world: Node3D
 var mode := 0
+## set by the transport system while in a vehicle or on a bus
+var drive_speed := 0.0
+var riding := false
 var _pivot: Node3D
 var _spawn_position := Vector3.ZERO
 
@@ -53,12 +56,17 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# On a bus the transport system moves the player.
+	if riding:
+		velocity = Vector3.ZERO
+		return
 	var input := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if hud != null and hud.move_vector != Vector2.ZERO:
 		input = hud.move_vector
 	var direction := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, _pivot.rotation.y)
-	velocity.x = direction.x * float(MODE_SPEEDS[mode])
-	velocity.z = direction.z * float(MODE_SPEEDS[mode])
+	var speed: float = drive_speed if drive_speed > 0.0 else float(MODE_SPEEDS[mode])
+	velocity.x = direction.x * speed
+	velocity.z = direction.z * speed
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
 	move_and_slide()
 	_keep_in_world()
@@ -82,7 +90,7 @@ func cycle_mode() -> void:
 
 
 func mode_name() -> String:
-	return MODES[mode]
+	return "Drive" if drive_speed > 0.0 else MODES[mode]
 
 
 func camera_yaw() -> float:

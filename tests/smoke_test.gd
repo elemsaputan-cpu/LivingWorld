@@ -70,6 +70,8 @@ func _ready() -> void:
 	_check_long_term(main.get_node("Population"))
 	_check_economy(main)
 	_check_integrity(main)
+	await _check_transport(main)
+	await _check_travel_audit(main)
 
 	if _failures == 0:
 		print("SMOKE TEST PASSED")
@@ -693,6 +695,353 @@ func _digest(economy: Node) -> String:
 		parts.append("%s~%d" % [id, economy.loans[id]])
 	parts.append("%d/%d/%d" % [economy.ledger.sequence, economy.last_closed, economy.arrears.size()])
 	return ",".join(parts)
+
+
+## Vehicles, travel choices, buses and public services, end to end.
+func _check_transport(main: Node) -> void:
+	var population = main.get_node("Population")
+	var economy = main.get_node("Economy")
+	var transport = main.get_node("Transport")
+	var public = main.get_node("PublicServices")
+	var world: Node3D = main.get_node("World")
+	var player: CharacterBody3D = main.get_node("Player")
+	GameClock.apply_save_data({"total_minutes": 1440 * 4 + 480})
+	population.rebuild(30)
+	var books = economy.ledger
+
+	for kind in ["police", "fire", "hospital"]:
+		var staffed := 0
+		for id in public.stations(kind):
+			staffed += 1 if economy.staff(id) > 0 else 0
+		_check(staffed > 0 and staffed == public.stations(kind).size(), "%d %s stations, all staffed" % [staffed, kind])
+
+	# Residents choose by distance, ownership and money, and pay for it.
+	var h = null
+	var adult = null
+	for candidate in population.households.values():
+		if transport.vehicle_of(candidate.id) == null:
+			h = candidate
+			break
+	adult = population.people[h.members[0]]
+	var home: Dictionary = world.services.record(h.home)
+	var station: Dictionary = world.services.record(public.stations("police")[0])
+	var far: Dictionary = home
+	for id in public.stations("hospital"):
+		var record: Dictionary = world.services.record(id)
+		if record["position"].distance_to(home["position"]) > far["position"].distance_to(home["position"]):
+			far = record
+	books.transfer("world", "hh:" + h.id, 500, "test funds")
+	var wallet: int = books.balance("hh:" + h.id)
+	transport.begin_trip(adult, h, home, far)
+	_check(adult.mode in ["bus", "jeep"] and books.balance("hh:" + h.id) < wallet, "no vehicle: pays a fare")
+	books.transfer("hh:" + h.id, "world", books.balance("hh:" + h.id), "test")
+	books.transfer("sav:" + h.id, "world", books.balance("sav:" + h.id), "test")
+	transport.begin_trip(adult, h, home, far)
+	_check(adult.mode == "walk", "no money: walks")
+	var car = transport._add_vehicle("car", h.id, home["position"])
+	car.fuel = 1.0
+	books.transfer("world", "hh:" + h.id, 2000, "test funds")
+	var fuel_paid: int = books.total("fuel")
+	transport.begin_trip(adult, h, home, far)
+	_check(adult.mode == "car" and books.total("fuel") > fuel_paid and car.condition < 100.0, "drives, buys fuel and wears the car")
+	_check(station["kind"] == "police", "station buildings carry their purpose")
+
+	# Buying and driving the player's vehicle.
+	books.transfer("player:wallet", "world", books.balance("player:wallet"), "test")
+	books.transfer("player:bank", "world", books.balance("player:bank"), "test")
+	_check(transport.buy("scooter").begins_with("A scooter costs"), "cannot buy without money")
+	books.transfer("world", "player:wallet", 20000, "test funds")
+	var town: Vector3 = transport.stop_position("talisay")
+	await _teleport(world, player, town + Vector3(0.0, 1.2, 14.0))
+	transport.buy("scooter")
+	var v = transport.vehicle_of("player")
+	_check(v != null and books.balance("player:wallet") == 20000 - 3300, "scooter bought with tax")
+	transport.drive()
+	_check(transport.driving == v.id and player.drive_speed > 4.5, "driving is faster than walking")
+	player.apply_save_data({"position": [player.position.x, player.position.y, player.position.z], "yaw": 0.0, "world": 2})
+	var fuel: float = v.fuel
+	var start := player.position
+	Input.action_press("ui_up")
+	for i in 90:
+		await get_tree().physics_frame
+	Input.action_release("ui_up")
+	_check(start.distance_to(player.position) > 8.0 and v.fuel < fuel and v.condition < 100.0, "driving uses fuel and wears the scooter")
+	await _teleport(world, player, town + Vector3(0.0, 1.2, 6.0))
+	v.condition = 50.0
+	v.fuel = 1.0
+	_check(transport.refuel().begins_with("Added") and v.fuel > 1.0, "refuels at a garage")
+	_check(transport.repair().begins_with("Repaired") and v.condition == 100.0, "repairs at a garage")
+	transport.park()
+	_check(transport.driving == "" and player.drive_speed == 0.0, "vehicle parked")
+
+	# Bus: wait, board, pay, ride, arrive.
+	await _teleport(world, player, town + Vector3(0.0, 1.2, 0.0))
+	_check(transport.stop_here() == "talisay" and "bagong_silang" in transport.destinations("talisay"), "bus stop with a route")
+	var fares: int = books.total("fare")
+	_check(transport.board("bagong_silang").begins_with("Waiting"), "waits for the scheduled bus")
+	var rode := false
+	for i in 200:
+		GameClock.advance(1)
+		await get_tree().physics_frame
+		rode = rode or player.riding
+		if transport.ticket.is_empty():
+			break
+	var there: Vector3 = transport.stop_position("bagong_silang")
+	_check(rode and books.total("fare") > fares and Vector2(player.position.x - there.x, player.position.z - there.z).length() < 10.0, "bus carried the player for a fare")
+
+	# Emergencies: real dispatch, travel time and consequences.
+	var shop = null
+	for b in economy.businesses.values():
+		if b.type == "shop" and b.settlement == "talisay":
+			shop = b
+			break
+	var at: Vector3 = world.services.record(shop.id)["position"]
+	books.transfer("world", "biz:" + shop.id, 1000, "test funds")
+	var cash: int = books.balance("biz:" + shop.id)
+	var crime: Dictionary = public.report("crime", shop.id, at, 300)
+	_check(books.balance("biz:" + shop.id) == cash - 300 and crime["state"] == "enroute", "theft reported and police dispatched")
+	GameClock.advance(int(crime["arrive"]) - GameClock.total_minutes + 25)
+	_check(crime["state"] == "done" and books.total("recovered") >= 300, "police arrived and recovered the money")
+	var fire: Dictionary = public.report("fire", shop.id, at)
+	var damage: int = books.total("fire damage")
+	GameClock.advance(60)
+	_check(fire["state"] == "done" and books.total("fire damage") > damage, "fire put out; damage paid for")
+	var patient = population.people.values()[0]
+	var medical: Dictionary = public.report("medical", patient.id, world.services.record(patient.location)["position"])
+	_check(patient.health <= 15.0, "medical emergency harms the patient")
+	GameClock.advance(int(medical["arrive"]) - GameClock.total_minutes + 25)
+	_check(medical["state"] == "done" and patient.health >= 70.0 and books.total("medical fee") > 0, "hospital treated and billed the patient")
+
+	# School needs a teacher; the government counter works in person.
+	var school := ""
+	for list in world.layout.buildings_by_chunk.values():
+		for record in list:
+			if record["kind"] == "school" and school == "":
+				school = record["id"]
+	var pupil = population.people.values()[1]
+	var was_at: String = pupil.location
+	for p in population.people.values():
+		if p.job == school:
+			population.lay_off(school)
+	var studied: float = pupil.study
+	pupil.activity = "study at school"
+	pupil.location = school
+	population._apply_time(pupil, population.households[pupil.household], GameClock.total_minutes, 60)
+	_check(pupil.study == studied, "no teacher, no learning")
+	population.recruit_public(school)
+	population._apply_time(pupil, population.households[pupil.household], GameClock.total_minutes, 60)
+	_check(pupil.study > studied, "a staffed school teaches")
+	pupil.location = was_at
+	pupil.activity = "rest"
+	player.position = world.services.record(school)["position"] + Vector3(0.0, 1.2, 0.0)
+	_check(public.enroll().begins_with("Enrolled"), "player enrols")
+	var level: int = economy.player_education
+	GameClock.advance(601)
+	_check(economy.player_education == level + 1, "attending raises education")
+
+	GameClock.advance(1440 * 10)
+	var total_trips := 0
+	for mode in transport.trips:
+		total_trips += int(transport.trips[mode])
+	print("trips %s, emergencies %s" % [str(transport.trips), str(public.counts)])
+	_check(total_trips > 1000 and transport.trips["walk"] > 0 and transport.trips["bus"] + transport.trips["jeep"] > 0 and transport.trips["scooter"] + transport.trips["car"] > 0, "residents walk, ride and drive")
+	_check(public.counts["resolved"] > public.counts["expired"], "most emergencies are answered")
+	for kind in ["fare", "fuel", "fuel tax", "parking", "transit operations"]:
+		_check(books.total(kind) > 0, "money flowed as " + kind)
+	_check(books.audit() and economy.loan_error() == 0, "books balance with transport and services")
+
+	DirAccess.remove_absolute(TEST_PATH)
+	DirAccess.remove_absolute(TEST_PATH + ".bak")
+	var owned: int = transport.vehicles.size()
+	var tank: float = v.fuel
+	_check(SaveManager.save_game(TEST_PATH), "transport saves")
+	transport.vehicles.clear()
+	economy.player_education = 0
+	_check(SaveManager.load_game(TEST_PATH), "transport loads")
+	_check(transport.vehicles.size() == owned and is_equal_approx(transport.vehicle_of("player").fuel, tank) and economy.player_education == level + 1, "vehicles and education restored")
+	DirAccess.remove_absolute(TEST_PATH)
+
+
+## Routes between real places, vehicle limits and the faults found by audit.
+func _check_travel_audit(main: Node) -> void:
+	var population = main.get_node("Population")
+	var economy = main.get_node("Economy")
+	var transport = main.get_node("Transport")
+	var public = main.get_node("PublicServices")
+	var world: Node3D = main.get_node("World")
+	var player: CharacterBody3D = main.get_node("Player")
+	var travel: GDScript = load("res://src/population/travel.gd")
+	GameClock.apply_save_data({"total_minutes": 1440 * 5 + 600})
+	population.rebuild(30)
+	var books = economy.ledger
+
+	for line in transport.config["lines"].size():
+		var stops: Array = transport.stops_of(line, 1)
+		for i in stops.size() - 1:
+			var from: Vector3 = transport.stop_position(stops[i])
+			var to: Vector3 = transport.stop_position(stops[i + 1])
+			var leg: PackedVector3Array = world.roads.route(from, to)
+			_check(leg.size() > 1 and leg[0].distance_to(from) < 5.0 and leg[leg.size() - 1].distance_to(to) < 5.0, "bus leg %s to %s is connected" % [stops[i], stops[i + 1]])
+
+	# Home to work, shop, hospital and school for a spread of residents.
+	var places := {"shop": [], "hospital": [], "school": []}
+	for list in world.layout.buildings_by_chunk.values():
+		for record in list:
+			if places.has(record["kind"]):
+				places[record["kind"]].append(record)
+	var routes := 0
+	var broken := 0
+	var wading := 0
+	var through := 0
+	var homes: Array = population.households.values()
+	for n in 40:
+		var h = homes[(n * 7) % homes.size()]
+		var home: Dictionary = world.services.record(h.home)
+		var targets: Array = []
+		var job: String = population.people[h.members[0]].job
+		if job != "":
+			targets.append(world.services.record(job))
+		for kind in places:
+			var best: Dictionary = places[kind][0]
+			for record in places[kind]:
+				if record["position"].distance_squared_to(home["position"]) < best["position"].distance_squared_to(home["position"]):
+					best = record
+			targets.append(best)
+		for target in targets:
+			var path: PackedVector3Array = travel.build(world, home, target)
+			routes += 1
+			if path.size() < 4 or not path[path.size() - 1].is_equal_approx(target["position"]):
+				broken += 1
+				continue
+			var wet := false
+			var hit := false
+			for i in path.size() - 1:
+				var steps := maxi(1, ceili(path[i].distance_to(path[i + 1]) / 4.0))
+				for step in steps + 1:
+					var at := path[i].lerp(path[i + 1], float(step) / steps)
+					var flat := Vector2(at.x, at.z)
+					wet = wet or (world.data.height_at(at.x, at.z) < -0.5 and world.data.road_clearance(flat) > 2.0)
+					var inside: Dictionary = world.building_at(at)
+					hit = hit or (not inside.is_empty() and inside["kind"] != "field" and inside["id"] != home["id"] and inside["id"] != target["id"])
+			wading += 1 if wet else 0
+			through += 1 if hit else 0
+	_check(broken == 0, "%d routes reach their destination" % routes)
+	_check(wading <= routes / 100, "%d routes cross water off a road" % wading)
+	_check(through <= routes / 100, "%d routes pass through another building" % through)
+
+	var total: PackedFloat32Array = travel.distances(PackedVector3Array([Vector3.ZERO, Vector3(10, 0, 0), Vector3(10, 0, 10)]))
+	var mid: Vector3 = travel.point_at(PackedVector3Array([Vector3.ZERO, Vector3(10, 0, 0), Vector3(10, 0, 10)]), total, 0.75)
+	_check(mid.is_equal_approx(Vector3(10, 0, 5)), "positions along a route are exact")
+
+	# A household vehicle is in one place with one driver.
+	var h = null
+	for candidate in population.households.values():
+		if candidate.members.size() >= 2 and transport.vehicle_of(candidate.id) == null:
+			var second = population.people[candidate.members[1]]
+			if second.age >= 19.0:
+				h = candidate
+				break
+	_check(h != null, "found a two-adult household")
+	var first = population.people[h.members[0]]
+	var other = population.people[h.members[1]]
+	var home: Dictionary = world.services.record(h.home)
+	var hospital: Dictionary = places["hospital"][0]
+	for record in places["hospital"]:
+		if record["position"].distance_squared_to(home["position"]) > hospital["position"].distance_squared_to(home["position"]):
+			hospital = record
+	var car = transport._add_vehicle("car", h.id, home["position"])
+	books.transfer("world", "hh:" + h.id, 3000, "test funds")
+	transport.begin_trip(first, h, home, hospital)
+	transport.begin_trip(other, h, home, hospital)
+	_check(first.mode == "car" and other.mode != "car", "one car cannot make two trips at once")
+	car.condition = 10.0
+	transport.daily(economy.last_closed)
+	_check(car.condition == 100.0 and car.at == "", "household vehicle comes home and is repaired")
+
+	# Player vehicle: walls, forecourt parking, roadside parking and selling.
+	books.transfer("world", "player:wallet", 20000, "test funds")
+	var town: Vector3 = transport.stop_position("talisay")
+	await _teleport(world, player, town + Vector3(0.0, 1.2, 8.0))
+	transport.buy("scooter")
+	transport.drive()
+	var house := {}
+	for list in world.layout.buildings_by_chunk.values():
+		for record in list:
+			if house.is_empty() and record["settlement"] == "talisay" and record["kind"] == "house" and record["door"] == 1:
+				house = record
+	var door: Vector3 = house["position"] + Vector3(0.0, 1.2, house["size"].z * 0.5 + 2.0)
+	transport.park()
+	transport.vehicle_of("player").place(door)
+	await _teleport(world, player, door)
+	transport.drive()
+	player.apply_save_data({"position": [door.x, door.y, door.z], "yaw": 0.0, "world": 2})
+	Input.action_press("ui_up")
+	for i in 40:
+		await get_tree().physics_frame
+	Input.action_release("ui_up")
+	_check(world.building_at(player.position).is_empty(), "a vehicle cannot drive indoors")
+	transport.park()
+	await _teleport(world, player, town + Vector3(0.0, 1.2, 8.0))
+	transport.vehicle_of("player").place(player.position)
+	transport.drive()
+	var before: int = public.active().size()
+	_check(transport.park() == "Parked" and public.active().size() == before, "parking at the garage is legal")
+	var road := Vector3.ZERO
+	for seg in world.data.segments:
+		if seg["kind"] == "highway":
+			var mid_point: Vector3 = (seg["a"] + seg["b"]) * 0.5
+			if world.data.settlement_at(Vector2(mid_point.x, mid_point.z), 100.0).is_empty() and world.data.height_at(mid_point.x, mid_point.z) > mid_point.y - 1.0:
+				road = mid_point
+				break
+	await _teleport(world, player, road + Vector3(0.0, 1.2, 0.0))
+	transport.vehicle_of("player").place(player.position)
+	transport.drive()
+	_check(transport.park() == "Parked illegally", "stopping on a highway is an offence")
+	_check(transport.sell().begins_with("Sold") and transport.vehicle_of("player") == null, "vehicle sold")
+
+	# A skipped bus is not boarded afterwards.
+	await _teleport(world, player, town + Vector3(0.0, 1.2, 0.0))
+	transport.board("bagong_silang")
+	GameClock.advance(200)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var current := false
+	if not transport.ticket.is_empty():
+		var leaves: int = int(transport.ticket["dep"]) + transport.offset(int(transport.ticket["line"]), int(transport.ticket["dir"]), int(transport.ticket["from"]))
+		current = GameClock.total_minutes <= leaves + 4
+	_check(current, "a skipped bus is replaced by the next one")
+	transport.get_off()
+
+	# Response follows roads and posts stay staffed.
+	var station: String = public.stations("fire")[0]
+	for p in population.people.values():
+		if p.job == station:
+			population.lay_off(station)
+	_check(economy.staff(station) == 0, "station emptied")
+	public.daily()
+	_check(economy.staff(station) > 0, "station restaffed")
+	var patient = population.people.values()[3]
+	var call: Dictionary = public.report("medical", patient.id, world.services.record(patient.location)["position"])
+	if call["state"] == "enroute":
+		GameClock.advance(maxi(int(call["arrive"]) - GameClock.total_minutes, 1))
+		_check(patient.activity == "hospital care", "patient is in hospital")
+		population._average(patient, GameClock.total_minutes)
+		_check(patient.activity == "hospital care", "distant patients stay until treated")
+	GameClock.advance(1440 * 7)
+	var attended := 0
+	var workers := 0
+	var seen := {}
+	for step in 288:
+		GameClock.advance(10)
+		for p in population.people.values():
+			if p.activity == "work" and p.location == p.job:
+				seen[p.id] = true
+	for p in population.people.values():
+		if p.stage() == "adult" and p.job != "" and p.health >= 30.0:
+			workers += 1
+			attended += 1 if seen.has(p.id) else 0
+	_check(attended > workers * 0.6, "%d of %d workers reached work over two days" % [attended, workers])
+	_check(books.audit() and economy.loan_error() == 0, "books balance after the travel audit")
 
 
 func _teleport(world: Node3D, player: CharacterBody3D, at: Vector3) -> void:

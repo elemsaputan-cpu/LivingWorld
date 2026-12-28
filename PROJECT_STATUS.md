@@ -1,13 +1,14 @@
 # Project Status
-Version 0.4.1 (economic audit), 27 December 2026. The economy has **not passed verification**. Engine: Godot 4.7.2.
+Version 0.5.1 (transport audit), 27 December 2026. Transport and services have **not passed verification**. Engine: Godot 4.7.2.
 
-- 0.3.2: CI build and phone checklist **passed** (reported by owner): 110-112 FPS, slowest population minute 9.4 ms (6.4 ms after load), "startup time 8:00".
-- 0.4.1: audited by review, statically checked, daily rules mirrored in Python. **Not yet compiled or run.**
+- 0.4.1: CI build and phone checklist **passed** (reported by owner): books balanced, 80 FPS.
+- 0.5.1: audited, statically checked. **Not yet compiled or run.**
 
 | Area | State |
 |---|---|
-| World, residents | verified on phone at 0.3.2 |
-| Ledger, banking, jobs, businesses, supply, taxes | implemented, unrun |
-| Player money, work, shopping, ownership | implemented, unrun |
-| Vehicles, traffic, player needs, building new businesses | not started |
+| World, residents, economy | verified on phone up to 0.4.1 |
+| Vehicles, fuel, maintenance, parking, buses | implemented, unrun |
+| Police, fire, hospitals, schools, town hall | implemented, unrun |
+| Traffic | visible real trips and delay factor only; no junction rules or collisions |
+| Player needs and home | not started |
 | Multiplayer | unchanged stub |

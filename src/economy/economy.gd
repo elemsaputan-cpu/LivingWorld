@@ -10,7 +10,8 @@ const Household := preload("res://src/population/household.gd")
 const Services := preload("res://src/world/building_services.gd")
 
 const RETAIL := ["shop", "restaurant"]
-const PUBLIC := ["school", "town_hall", "clinic"]
+const PUBLIC := ["school", "town_hall", "clinic", "police", "fire", "hospital"]
+const EDUCATION_NEEDED := {"police": 2, "fire": 2, "hospital": 3}
 const BASE_FOOD := 40
 const BASE_GOODS := 90
 const FARM_PRICE := 14
@@ -31,9 +32,12 @@ const RENT := {"house": 100, "farmhouse": 70, "apartment": 90}
 const UTILITIES := 25
 const LOAN_LIMIT := 10000
 const STOCK_KEPT := 200
-const PLAYER_EDUCATION := 2
 
 var world: Node3D
+## set by the transport and public service nodes when they join
+var transport: Node
+var services: Node
+var player_education := 2
 var population: Population
 var ledger := Ledger.new()
 var businesses := {}
@@ -98,6 +102,7 @@ func reset() -> void:
 	player_worked = false
 	player_food = 0
 	player_goods = 0
+	player_education = 2
 	@warning_ignore("integer_division")
 	last_closed = GameClock.total_minutes / 1440
 	ledger.day = last_closed
@@ -107,6 +112,11 @@ func reset() -> void:
 	ledger.transfer("world", "player:wallet", 1000, "opening balance")
 	ledger.transfer("world", "player:bank", 4000, "opening balance")
 	_sync_businesses()
+	# Public posts and vehicles belong to the current set of residents.
+	if services != null:
+		services.reset()
+	if transport != null:
+		transport.reset()
 
 
 ## Gives each household its accounts. A debt from an old save becomes a loan.
@@ -157,6 +167,24 @@ func deposit(amount: int) -> bool:
 
 func withdraw(amount: int) -> bool:
 	return request_transfer("player", "player:bank", "player:wallet", amount)
+
+
+## Pays from a wallet, topping it up from savings. No borrowing.
+func pay(wallet: String, savings: String, payee: String, amount: int, kind: String) -> bool:
+	if not NetSession.is_authority() or amount <= 0:
+		return false
+	var short := amount - ledger.balance(wallet)
+	if short > 0:
+		if ledger.balance(savings) < short:
+			return false
+		ledger.transfer(savings, wallet, short, "withdrawal")
+	return ledger.transfer(wallet, payee, amount, kind)
+
+
+## A charge that must be met: savings, then a loan, then recorded arrears.
+func collect(wallet: String, savings: String, payee: String, amount: int, kind: String) -> void:
+	if NetSession.is_authority() and amount > 0:
+		_charge(wallet, savings, payee, amount, kind)
 
 
 func borrow(account: String, amount: int) -> bool:
@@ -366,6 +394,11 @@ func close_day(day: int) -> void:
 		settle(p)
 	_settle_player()
 	_households()
+	_collect_arrears("player:wallet", "player:bank")
+	if transport != null:
+		transport.daily(day)
+	if services != null:
+		services.daily()
 	_manage(day)
 	ledger.prune_keys()
 
@@ -678,7 +711,7 @@ func apply_for_job(id: String) -> String:
 	if player_job != "":
 		return "Resign from your job first"
 	var record: Dictionary = world.services.record(id)
-	if record.is_empty() or not is_hiring(id) or PLAYER_EDUCATION < 2:
+	if record.is_empty() or not is_hiring(id) or player_education < int(EDUCATION_NEEDED.get(record["kind"], 0)):
 		return "Application refused"
 	if not world.services.hire(id, "player"):
 		return "No vacancy there"
@@ -802,7 +835,7 @@ func get_save_data() -> Dictionary:
 		"opening_debt": opening_debt, "interest": interest,
 		"last_closed": last_closed, "cycle": cycle, "harvest": harvest, "shock": _shock, "rng": str(_rng.state),
 		"player": {"job": player_job, "due": player_due, "minutes": player_minutes, "level": player_level,
-			"absent": player_absent, "worked": player_worked, "food": player_food, "goods": player_goods},
+			"absent": player_absent, "worked": player_worked, "food": player_food, "goods": player_goods, "education": player_education},
 	}
 
 
@@ -874,6 +907,7 @@ func apply_save_data(data: Dictionary) -> void:
 	player_worked = bool(me.get("worked", false))
 	player_food = int(me.get("food", 0))
 	player_goods = int(me.get("goods", 0))
+	player_education = int(me.get("education", 2))
 	_restored = true
 
 
@@ -881,6 +915,12 @@ func apply_save_data(data: Dictionary) -> void:
 func after_load() -> void:
 	if _restored:
 		bind_households()
+		# Buildings that have since become public stations trade as such.
+		for b in businesses.values():
+			var kind: String = world.services.record(b.id).get("kind", "")
+			if kind in PUBLIC:
+				b.type = kind
+		_types = {}
 	else:
 		reset()
 	_restored = false

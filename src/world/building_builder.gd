@@ -10,6 +10,7 @@ const COLORS := {
 	"factory": Color(0.6, 0.6, 0.58), "warehouse": Color(0.5, 0.52, 0.5),
 	"barn": Color(0.62, 0.25, 0.2), "school": Color(0.9, 0.8, 0.45),
 	"clinic": Color(0.92, 0.94, 0.95), "town_hall": Color(0.8, 0.78, 0.7),
+	"police": Color(0.16, 0.25, 0.55), "fire": Color(0.8, 0.12, 0.1), "hospital": Color(0.98, 0.98, 1.0),
 }
 const ROOF := Color(0.35, 0.2, 0.17)
 const FLOOR := Color(0.55, 0.47, 0.38)

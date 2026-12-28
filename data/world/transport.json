@@ -1,0 +1,23 @@
+{
+  "fuel_price": 8,
+  "tax_percent": 10,
+  "vehicles": {
+    "scooter": {"price": 3000, "speed": 14, "npc_speed": 22, "tank": 8, "per_km": 0.25, "wear_per_km": 1.5, "repair": 8},
+    "car": {"price": 12000, "speed": 24, "npc_speed": 30, "tank": 40, "per_km": 0.7, "wear_per_km": 1.0, "repair": 25}
+  },
+  "lines": [
+    {"name": "Line 1 (Coast - Town)", "stops": ["port_amihan", "sentro", "marisol", "talisay", "bagong_silang"]},
+    {"name": "Line 2 (City - Mountain)", "stops": ["san_isidro", "sentro", "marisol", "villa_verde", "kalawang", "mataas"]},
+    {"name": "Line 3 (Farms)", "stops": ["marisol", "palayan"]}
+  ],
+  "stations": [
+    {"settlement": "marisol", "kind": "police"}, {"settlement": "san_isidro", "kind": "police"},
+    {"settlement": "talisay", "kind": "police"}, {"settlement": "sentro", "kind": "police"},
+    {"settlement": "port_amihan", "kind": "police"},
+    {"settlement": "marisol", "kind": "fire"}, {"settlement": "san_isidro", "kind": "fire"},
+    {"settlement": "kalawang", "kind": "fire"}, {"settlement": "talisay", "kind": "fire"},
+    {"settlement": "port_amihan", "kind": "fire"},
+    {"settlement": "marisol", "kind": "hospital"}, {"settlement": "san_isidro", "kind": "hospital"},
+    {"settlement": "port_amihan", "kind": "hospital"}
+  ]
+}

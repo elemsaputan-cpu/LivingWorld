@@ -32,6 +32,9 @@ Folders marked "none" are created when their first file is written.
 ## Economy (0.4.0)
 `src/economy/ledger.gd` is the only code that changes balances. Household money in the population is a read-only view of its ledger account. Population decides who works and shops; the economy moves money and stock, and its daily close is called by the population so order is fixed.
 
+## Transport and services (0.5.0)
+`src/transport` owns vehicles and buses; `src/services` owns incidents and counters. Population asks transport how long a trip takes and pays for it there. All charges use the economy ledger. transport_view.gd only draws.
+
 ## Entry point
 `scenes/main/main.tscn` runs `src/main/main.gd`, which builds world, HUD, player and world UI. Autoloads: GameClock, SaveManager, NetSession.
 
