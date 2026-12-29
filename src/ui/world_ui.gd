@@ -10,6 +10,7 @@ var world: World
 var hud: Hud
 var player: Player
 var destination := ""
+var society: Node
 var target := Vector3.ZERO
 var arrive_within := 40.0
 var map := WorldMap.new()
@@ -37,6 +38,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	# The status text must not sit on top of an open menu or panel.
+	_info.visible = not hud.panel_open
+	_info.position.x = Hud.EDGE + hud.safe_margins().x
 	_timer -= delta
 	if _timer > 0.0:
 		return
@@ -82,6 +86,8 @@ func describe(at: Vector3) -> String:
 	if destination != "":
 		lines.append(_directions(at))
 	lines.append("FPS %d, slowest area build %d ms" % [Engine.get_frames_per_second(), world.worst_build_ms])
+	if society != null:
+		lines.insert(0, society.headline())
 	return "\n".join(lines)
 
 

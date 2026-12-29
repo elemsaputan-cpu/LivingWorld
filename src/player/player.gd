@@ -128,7 +128,6 @@ func set_first_person(enabled: bool) -> void:
 	_first_person = enabled
 	_arm.spring_length = 0.0 if enabled else 4.5
 	_pivot.position.y = 0.76 if enabled else 0.8
-	_camera.position = Vector3(0.0, 0.0, -0.12) if enabled else Vector3.ZERO
 	_camera.near = 0.08 if enabled else 0.05
 	avatar.set_head_visible(not enabled)
 

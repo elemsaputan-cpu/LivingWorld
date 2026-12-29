@@ -139,6 +139,10 @@ func _place(avatar: Node3D, p: Person) -> void:
 		figure.apply(Avatar.look_for(hash(p.id)))
 		figure.scale = Vector3.ONE * (0.6 if p.age < 12.0 else (0.85 if p.age < 17.0 else 1.0))
 	figure.visible = not driving
+	var distance := at.distance_to(population.player.position)
+	figure.set_detail(distance < 14.0)
+	if figure.animation != null:
+		figure.animation.active = distance < 45.0
 	figure.play("walk" if p.activity == "travel" else "idle")
 	vehicle.visible = driving
 	vehicle.scale = Vector3.ONE * (0.45 if p.mode == "scooter" else (1.25 if p.mode == "bus" else 1.0))

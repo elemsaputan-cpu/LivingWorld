@@ -75,7 +75,13 @@ func _ready() -> void:
 	load_button.pressed.connect(_load)
 	column.add_child(load_button)
 	if not life.created:
-		open.call_deferred()
+		_open_if_new.call_deferred()
+
+
+## A resumed save may have supplied the character in the meantime.
+func _open_if_new() -> void:
+	if not life.created:
+		open()
 
 
 func open() -> void:

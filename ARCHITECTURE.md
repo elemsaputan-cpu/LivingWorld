@@ -38,6 +38,9 @@ Folders marked "none" are created when their first file is written.
 ## Player life (0.6.0)
 `src/life` owns the character's identity, needs, home and friendships and calls the economy and building services. `src/player/avatar.gd` shows the model in `assets/characters`, built by `tools/make_character.py`. HUD widgets live in `src/ui`.
 
+## Society (0.7.0)
+`src/society` holds weather, government, the daily society update and resume-from-absence. The economy's daily close calls society, so there is one ordered daily sequence. `src/world/calendar.gd` is the only definition of dates.
+
 ## Entry point
 `scenes/main/main.tscn` runs `src/main/main.gd`, which builds world, HUD, player and world UI. Autoloads: GameClock, SaveManager, NetSession.
 

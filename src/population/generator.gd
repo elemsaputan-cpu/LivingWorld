@@ -12,6 +12,9 @@ const TAGS := ["cheerful", "quiet", "curious", "practical", "generous", "cautiou
 var households_per_settlement := HOUSEHOLDS_PER_SETTLEMENT
 var people := {}
 var households := {}
+## ids are never reused, even after someone dies
+var next_person := 0
+var next_household := 0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -33,7 +36,8 @@ func generate(world: Node3D) -> void:
 
 func _add_household(settlement: String, home: String) -> void:
 	var h := Household.new()
-	h.id = "h%d" % households.size()
+	h.id = "h%d" % next_household
+	next_household += 1
 	h.settlement = settlement
 	h.home = home
 	h.money = _rng.randf_range(2000.0, 7000.0)
@@ -62,7 +66,8 @@ func _add_household(settlement: String, home: String) -> void:
 
 func _add_person(h: Household, family: String, age: float) -> Person:
 	var p := Person.new()
-	p.id = "p%d" % people.size()
+	p.id = "p%d" % next_person
+	next_person += 1
 	p.first_name = FIRST[_rng.randi() % FIRST.size()]
 	p.last_name = family
 	p.age = age

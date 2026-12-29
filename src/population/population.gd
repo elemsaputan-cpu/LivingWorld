@@ -9,12 +9,13 @@ const Household := preload("res://src/population/household.gd")
 const Routine := preload("res://src/population/routine.gd")
 const Travel := preload("res://src/population/travel.gd")
 const Generator := preload("res://src/population/generator.gd")
+const Calendar := preload("res://src/world/calendar.gd")
 enum Tier { FULL, SIMPLE, STATISTICAL }
 const INTERVALS := [1, 10, 60]
 const FULL_RADIUS := 160.0
 const SIMPLE_RADIUS := 900.0
 const FULL_LIMIT := 80
-const DAYS_PER_YEAR := 60.0
+const DAYS_PER_YEAR := Calendar.DAYS_PER_YEAR * 1.0
 const WAGES := {"shop": 70, "market": 75, "office": 120, "factory": 85, "warehouse": 80, "barn": 65, "field": 65, "school": 100, "clinic": 110, "town_hall": 100, "police": 110, "fire": 105, "hospital": 130}
 const SKILLS := {"shop": "trade", "market": "trade", "office": "administration", "factory": "manufacturing", "warehouse": "logistics", "barn": "farming", "field": "farming", "school": "teaching", "clinic": "care", "town_hall": "administration", "police": "public safety", "fire": "public safety", "hospital": "care"}
 
@@ -32,6 +33,11 @@ var households_per_settlement := Generator.HOUSEHOLDS_PER_SETTLEMENT
 var worst_minute_usec := 0
 var _due: Array = []
 var _day := 0
+var society: Node
+## true while time away is being replayed: everyone uses the cheapest level
+var coarse := false
+var next_person := 0
+var next_household := 0
 var _order: Array = []
 var _occupants := {}
 var _places := {}
@@ -58,6 +64,8 @@ func _populate() -> void:
 	generator.generate(world)
 	people = generator.people
 	households = generator.households
+	next_person = generator.next_person
+	next_household = generator.next_household
 	counters = NEW_COUNTERS.duplicate()
 	tiers = {}
 	@warning_ignore("integer_division")
@@ -127,7 +135,9 @@ func retier() -> void:
 		_due.append(slots)
 	for p in people.values():
 		var distance := position_of(p).distance_to(focus)
-		if distance <= FULL_RADIUS:
+		if coarse:
+			tiers[p.id] = Tier.STATISTICAL
+		elif distance <= FULL_RADIUS:
 			near.append([distance, p.id])
 		else:
 			tiers[p.id] = Tier.SIMPLE if distance <= SIMPLE_RADIUS else Tier.STATISTICAL
@@ -233,11 +243,13 @@ func _apply_time(p: Person, h: Household, now: int, elapsed: int) -> void:
 
 func _work(p: Person, h: Household, elapsed: int) -> void:
 	# Earned now, paid by the employer at the daily close.
-	var pay: float = p.wage * elapsed / 60.0
+	# Qualifications earn more; poor health gets less done.
+	var floor_wage: int = society.government.minimum_wage if society != null else 0
+	var pay: float = maxi(p.wage, floor_wage) * elapsed / 60.0 * (1.0 + 0.06 * maxi(p.education - 1, 0))
 	p.due += pay
 	p.earned += pay
 	if economy != null:
-		economy.add_hours(p.job, elapsed / 60.0)
+		economy.add_hours(p.job, elapsed / 60.0 * (1.0 if p.health >= 50.0 else 0.6))
 	p.experience += elapsed
 	var skill: String = SKILLS.get(record(p.job).get("kind", ""), "general")
 	p.skills[skill] = float(p.skills.get(skill, 0.0)) + elapsed / 600.0
@@ -602,6 +614,113 @@ func admit(p: Person, hospital: String) -> void:
 	_enter(p)
 
 
+# ---- births, deaths and newcomers
+
+## One day of population change. Returns news lines.
+func life_events() -> Array:
+	var lines: Array = []
+	for h in households.values():
+		if h.members.size() >= 5 or people.size() >= households.size() * 4:
+			continue
+		for id in h.members:
+			var p: Person = people[id]
+			if p.age >= 20.0 and p.age < 40.0 and p.spouse in h.members:
+				if _rng.randf() < 0.004:
+					var baby := birth(h, p)
+					lines.append("%s was born" % baby.full_name())
+				break
+	for p in people.values():
+		if p.age > 72.0 and _rng.randf() < (p.age - 72.0) * 0.001:
+			lines.append("%s died aged %d" % [p.full_name(), int(p.age)])
+			remove_resident(p)
+	var places: Array = world.data.settlements
+	var s: Dictionary = places[_rng.randi() % places.size()]
+	var living := 0
+	for h in households.values():
+		living += 1 if h.settlement == s["id"] else 0
+	if living < households_per_settlement + 6 and _rng.randf() < 0.25 and immigrate(s["id"]):
+		lines.append("A new household moved to %s" % s["name"])
+	if not lines.is_empty():
+		retier()
+	return lines
+
+
+func birth(h: Household, parent: Person) -> Person:
+	var p := Person.new()
+	p.id = "p%d" % next_person
+	next_person += 1
+	p.first_name = Generator.FIRST[_rng.randi() % Generator.FIRST.size()]
+	p.last_name = parent.last_name
+	p.age = 0.0
+	p.household = h.id
+	p.traits = {"sociability": _rng.randf(), "diligence": _rng.randf(), "thrift": _rng.randf()}
+	p.location = h.home
+	p.updated = GameClock.total_minutes
+	people[p.id] = p
+	h.members.append(p.id)
+	for id in [parent.id, parent.spouse]:
+		if people.has(id) and id != p.id:
+			p.parents.append(id)
+			people[id].children.append(p.id)
+			people[id].remember(_day + 1, "welcomed %s" % p.first_name)
+	_enter(p)
+	return p
+
+
+## Removes someone who has died and settles everything that referred to them.
+func remove_resident(p: Person) -> void:
+	_separate(p)
+	world.services.quit(p.id)
+	_leave(p)
+	var h: Household = households[p.household]
+	h.members.erase(p.id)
+	people.erase(p.id)
+	tiers.erase(p.id)
+	for other in people.values():
+		if other.spouse == p.id:
+			other.spouse = ""
+			other.remember(_day + 1, "lost %s" % p.first_name)
+		other.parents.erase(p.id)
+		other.children.erase(p.id)
+		other.friends.erase(p.id)
+	if h.members.is_empty():
+		if economy != null:
+			economy.close_household(h)
+		world.services.move_out(h.id)
+		households.erase(h.id)
+
+
+## A new household takes a vacant home, bringing savings from elsewhere.
+func immigrate(settlement: String) -> bool:
+	var home := ""
+	for list in world.layout.buildings_by_chunk.values():
+		for building in list:
+			if home == "" and building["settlement"] == settlement and building["kind"] in Generator.HOME_KINDS and world.services.vacancies(building["id"]) > 0:
+				home = building["id"]
+	if home == "":
+		return false
+	var generator := Generator.new()
+	generator._rng.seed = _rng.randi()
+	generator.people = people
+	generator.households = households
+	generator.next_person = next_person
+	generator.next_household = next_household
+	generator._add_household(settlement, home)
+	var h: Household = households["h%d" % next_household]
+	next_person = generator.next_person
+	next_household = generator.next_household
+	if economy != null:
+		economy.bind_households()
+	world.services.move_in(home, h.id)
+	for id in h.members:
+		var p: Person = people[id]
+		p.updated = GameClock.total_minutes
+		_enter(p)
+		if p.stage() == "adult":
+			_find_job(p)
+	return true
+
+
 ## Re-records homes and jobs in the building registry.
 func _register() -> void:
 	_occupants = {}
@@ -627,7 +746,7 @@ func get_save_data() -> Dictionary:
 		household_list.append(h.to_data())
 	return {
 		"people": person_list, "households": household_list, "day": _day,
-		"counters": counters.duplicate(),
+		"counters": counters.duplicate(), "next_person": next_person, "next_household": next_household,
 	}
 
 
@@ -648,6 +767,12 @@ func apply_save_data(data: Dictionary) -> void:
 		if households.has(p.household):
 			people[p.id] = p
 	_repair()
+	next_person = int(data.get("next_person", 0))
+	next_household = int(data.get("next_household", 0))
+	for id in people:
+		next_person = maxi(next_person, int(id.substr(1)) + 1)
+	for id in households:
+		next_household = maxi(next_household, int(id.substr(1)) + 1)
 	_day = int(data.get("day", 0))
 	var saved_counters: Variant = data.get("counters")
 	counters = NEW_COUNTERS.duplicate()

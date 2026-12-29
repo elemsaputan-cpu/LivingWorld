@@ -5,6 +5,11 @@ signal look_dragged(relative: Vector2)
 
 const STICK_RADIUS := 100.0
 const TOP_BAR_HEIGHT := 110.0
+## Space between screen edges and panel text. Raise these if a phone cuts text off.
+const PANEL_MARGIN_SIDE := 56.0
+const PANEL_MARGIN_END := 20.0
+## Left inset of the top bar and status text.
+const EDGE := 40.0
 
 var move_vector := Vector2.ZERO
 var _move_finger := -1
@@ -22,6 +27,8 @@ var _actions := VBoxContainer.new()
 var _action_labels := PackedStringArray()
 var _toast := Label.new()
 var _toast_time := 0.0
+var _margins := Vector4.ZERO
+var _margin_age := 0.0
 var _stick := Control.new()
 
 
@@ -70,12 +77,31 @@ func add_menu_item(text: String, action: Callable) -> void:
 
 ## A short message in the middle of the screen.
 func notify(text: String) -> void:
+	# Keep messages above any open panel.
+	move_child(_toast, -1)
 	_toast.text = text
 	_toast_time = 5.0
 
 
 ## Space lost to notches and rounded corners: left, top, right, bottom.
 func safe_margins() -> Vector4:
+	return _margins
+
+
+## Solid background with padding, so panel text never touches a screen edge.
+func pad_panel(panel: Control) -> void:
+	if not panel is PanelContainer:
+		return
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.07, 0.08, 0.11, 0.97)
+	style.content_margin_left = PANEL_MARGIN_SIDE + _margins.x
+	style.content_margin_right = PANEL_MARGIN_SIDE + _margins.z
+	style.content_margin_top = PANEL_MARGIN_END + _margins.y
+	style.content_margin_bottom = PANEL_MARGIN_END + _margins.w
+	panel.add_theme_stylebox_override("panel", style)
+
+
+func _measure_margins() -> Vector4:
 	var window := Vector2(DisplayServer.window_get_size())
 	var safe := DisplayServer.get_display_safe_area()
 	if window.x <= 0.0 or window.y <= 0.0 or safe.size.x <= 0:
@@ -121,9 +147,13 @@ func _draw_stick() -> void:
 
 func _process(delta: float) -> void:
 	_clock_label.text = GameClock.formatted()
+	_margin_age -= delta
+	if _margin_age <= 0.0:
+		_margin_age = 1.0
+		_margins = _measure_margins()
 	var margins := safe_margins()
 	var view := get_viewport().get_visible_rect().size
-	_bar.position = Vector2(24.0 + margins.x, 20.0 + margins.y)
+	_bar.position = Vector2(EDGE + margins.x, 20.0 + margins.y)
 	_actions.position = Vector2(view.x - 274.0 - margins.z, view.y - 440.0 - margins.w)
 	_actions.size = Vector2(250.0, 416.0)
 	_toast.position = Vector2(view.x * 0.22, view.y - 190.0 - margins.w)
@@ -183,6 +213,8 @@ func toggle_panel(panel: Control) -> void:
 	close_licences()
 	for other in get_tree().get_nodes_in_group("hud_panels"):
 		other.visible = false
+	if opening:
+		pad_panel(panel)
 	panel.visible = opening
 	panel_open = opening
 	_move_finger = -1
@@ -223,6 +255,7 @@ func _toggle_licences() -> void:
 	add_child(_licence_panel)
 	_licence_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_licence_panel.offset_top = TOP_BAR_HEIGHT
+	pad_panel(_licence_panel)
 	var scroll := ScrollContainer.new()
 	_licence_panel.add_child(scroll)
 	var label := Label.new()

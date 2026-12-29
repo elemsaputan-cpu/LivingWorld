@@ -55,7 +55,7 @@ func refresh() -> void:
 	for x in [-1, 0, 1]:
 		for z in [-1, 0, 1]:
 			for record in world.layout.buildings_in_chunk(center + Vector2i(x, z)):
-				if not NAMES.has(record["kind"]):
+				if not NAMES.has(record["kind"]) and not record.get("site", false):
 					continue
 				var distance: float = at.distance_to(record["position"])
 				# Public buildings are announced from farther away than shops.
@@ -67,5 +67,5 @@ func refresh() -> void:
 		labels[i].visible = i < found.size()
 		if i < found.size():
 			var record: Dictionary = found[i][1]
-			labels[i].text = NAMES[record["kind"]]
+			labels[i].text = "UNDER CONSTRUCTION" if record.get("site", false) else NAMES[record["kind"]]
 			labels[i].position = record["position"] + Vector3(0.0, record["size"].y + 1.6, 0.0)

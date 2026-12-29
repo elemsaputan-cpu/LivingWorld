@@ -1,8 +1,22 @@
 # Project Status
-Version 0.6.0 (player life, first part), 28 December 2026. Engine: Godot 4.7.2.
+Version 0.7.0 (autonomous society), 28 December 2026. Engine: Godot 4.7.2.
 
-- 0.5.2: CI build and phone checklist **passed** (reported by owner), 110 FPS.
-- 0.6.0: written and statically checked. **Not yet compiled or run.**
+- 0.6.0: CI build and phone checklist **passed** (reported by owner), 75-100 FPS.
+- 0.7.0: written and statically checked. **Not yet compiled or run.**
+
+## Autonomous society request
+| Feature | State |
+|---|---|
+| Calendar, seasons, weather, day and night | implemented, unverified |
+| Government taxes, spending, minimum wage, road upkeep | implemented (simple rules), unverified |
+| Births, deaths, newcomers | implemented, unverified; no one moves away |
+| Education and health effects on pay and output | implemented, unverified |
+| Construction | partial: houses become apartments; no new buildings or roads |
+| Disasters and festivals | partial: money, stock, health and morale effects; no visuals |
+| Laws and regulations | partial: taxes, minimum wage, parking, registration |
+| Environment (pollution, resources) | not started |
+| Offline progression and automatic save | implemented, unverified |
+| New 3D art for facilities, farms, industry | not started; buildings remain simple blocks |
 
 ## Player life and interface request
 | Feature | State |

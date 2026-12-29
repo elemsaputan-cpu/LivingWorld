@@ -1,5 +1,18 @@
 # Release Notes and Change Report
 
+## 0.7.0 - 28 December 2026 (autonomous society)
+Feedback fixes:
+- First person: the circle was the inside of your own nose. The whole head is now hidden.
+- Status text is hidden behind menus and panels.
+- Panels have a solid background and side padding (adjustable in hud.gd).
+- Distant figures draw less detail.
+
+New: calendar, weather, day and night, government, population change, construction, disasters, festivals, automatic save and offline progress.
+
+- **Added:** src/world/calendar.gd, src/society/ (weather, government, society, resume), WORLD_SOCIETY_GUIDE.md. **Removed:** none.
+- **Modified:** see FILE_MANIFEST.md. The character model was regenerated.
+- Ageing and the calendar now share one 60-day year. 0.6.0 saves load. Android version code 14.
+
 ## 0.6.0 - 28 December 2026 (player life, first part)
 Feedback fixes:
 - Vehicles and buses use opposite lanes and queue behind one another.

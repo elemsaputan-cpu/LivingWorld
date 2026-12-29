@@ -18,6 +18,7 @@ var transport: Transport
 var world_ui: WorldUi
 var signs: Signs
 var creator: CreatorUi
+var society: Node
 var find_panel := PanelContainer.new()
 var life_panel := PanelContainer.new()
 var _life_text := Label.new()
@@ -44,7 +45,10 @@ func _ready() -> void:
 	_life_text.add_theme_font_size_override("font_size", 24)
 	_life_text.custom_minimum_size = Vector2(900, 0)
 	_life_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	life_panel.get_child(0).add_child(_life_text)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	life_panel.get_child(0).add_child(scroll)
+	scroll.add_child(_life_text)
 
 
 func _panel(panel: PanelContainer) -> HFlowContainer:
@@ -211,4 +215,6 @@ func describe() -> String:
 		if life.population.people.has(id):
 			people.append("%s %d" % [life.population.people[id].full_name(), int(life.friends[id])])
 	lines.append("People you know: %s" % (", ".join(PackedStringArray(people)) if not people.is_empty() else "nobody yet"))
+	if society != null:
+		lines.append(society.report())
 	return "\n".join(lines)

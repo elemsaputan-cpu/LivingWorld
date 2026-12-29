@@ -23,11 +23,7 @@ const UNITS_PER_HOUR := {"field": 8.0, "barn": 8.0, "food": 10.0, "goods": 4.0}
 const SERVICE_PER_HOUR := {"office": 160, "warehouse": 100, "clinic": 60}
 const INPUT_SHARE := 0.3
 const EXPORT_SHARE := 0.85
-const INCOME_TAX := 10
-const SALES_TAX := 5
-const PROFIT_TAX := 15
 const PENSION := 300
-const BENEFIT := 150
 const RENT := {"house": 100, "farmhouse": 70, "apartment": 90}
 const UTILITIES := 25
 const LOAN_LIMIT := 10000
@@ -37,6 +33,14 @@ var world: Node3D
 ## set by the transport and public service nodes when they join
 var transport: Node
 var services: Node
+var society: Node
+## set by the government
+var income_tax := 10
+var sales_tax := 5
+var profit_tax := 15
+var benefit := 150
+## debts that ended with a household
+var written_off := 0
 ## the player's needs and home, when present
 var life: Node
 var player_education := 2
@@ -91,6 +95,7 @@ func reset() -> void:
 	player_owed = {}
 	opening_debt = 0
 	interest = 0
+	written_off = 0
 	world.services.managed = true
 	cycle = 1.0
 	harvest = 1.0
@@ -121,6 +126,8 @@ func reset() -> void:
 		transport.reset()
 	if life != null:
 		life.reregister()
+	if society != null:
+		society.reset()
 
 
 ## Gives each household its accounts. A debt from an old save becomes a loan.
@@ -135,6 +142,20 @@ func bind_households() -> void:
 				loans[account] = -opening
 				opening_debt -= opening
 		h.ledger = ledger
+
+
+## A household with nobody left: money goes to the estate, debts end.
+func close_household(h: Household) -> void:
+	var wallet: String = "hh:" + h.id
+	for account in [wallet, "sav:" + h.id]:
+		ledger.transfer(account, "gov", ledger.balance(account), "estate")
+	written_off += int(loans.get(wallet, 0))
+	loans.erase(wallet)
+	for key in arrears.keys():
+		if str(key).begins_with(wallet + "|"):
+			arrears.erase(key)
+	if transport != null:
+		transport.remove_vehicle(h.id)
 
 
 ## Player-initiated movement of money: only from accounts the player controls,
@@ -367,7 +388,7 @@ func _pay(job: String, to: String, gross: int, key: String) -> int:
 		ledger.transfer("gov", b.account(), maxi(gross - ledger.balance(b.account()), 0), "public funding")
 	var amount := mini(gross, ledger.balance(b.account()))
 	@warning_ignore("integer_division")
-	var tax := amount * INCOME_TAX / 100
+	var tax := amount * income_tax / 100
 	if not ledger.transfer(b.account(), to, amount - tax, "wages", key):
 		return 0
 	ledger.transfer(b.account(), "gov", tax, "income tax")
@@ -407,6 +428,8 @@ func close_day(day: int) -> void:
 		life.daily()
 	_manage(day)
 	ledger.prune_keys()
+	if society != null:
+		society.daily(day)
 
 
 func _fluctuate(day: int) -> void:
@@ -419,7 +442,7 @@ func _fluctuate(day: int) -> void:
 ## Turns the day's work into stock. Food factories buy their inputs from farms.
 func _produce() -> void:
 	for b in _of_type(["field", "barn"]):
-		world.services.add_stock(b.id, roundi(b.hours * UNITS_PER_HOUR[b.type] * harvest))
+		world.services.add_stock(b.id, roundi(b.hours * UNITS_PER_HOUR[b.type] * harvest * (society.weather.factor("harvest") if society != null else 1.0)))
 	for b in _of_type(["factory"]):
 		var edible: bool = world.services.record(b.id)["product"] == "processed food"
 		var units := roundi(b.hours * UNITS_PER_HOUR["food" if edible else "goods"])
@@ -563,7 +586,7 @@ func _households() -> void:
 			if p.stage() == "elder":
 				ledger.transfer("gov", wallet, PENSION, "pension", "pension:%s:%d" % [id, ledger.day])
 			elif p.stage() == "adult" and p.job == "":
-				ledger.transfer("gov", wallet, BENEFIT, "benefit", "benefit:%s:%d" % [id, ledger.day])
+				ledger.transfer("gov", wallet, benefit, "benefit", "benefit:%s:%d" % [id, ledger.day])
 		var home: String = world.services.record(h.home).get("kind", "house")
 		_charge(wallet, savings, "landlords", int(RENT.get(home, 100)), "rent")
 		_charge(wallet, savings, "utility", UTILITIES * h.members.size(), "utilities")
@@ -625,7 +648,7 @@ func loan_error() -> int:
 	var outstanding := 0
 	for account in loans:
 		outstanding += int(loans[account])
-	return outstanding - (opening_debt + interest + ledger.total("loan") - ledger.total("loan repayment"))
+	return outstanding + written_off - (opening_debt + interest + ledger.total("loan") - ledger.total("loan repayment"))
 
 
 ## Overheads, tax, prices, dismissals and dividends.
@@ -638,14 +661,14 @@ func _manage(day: int) -> void:
 				b.costs += overhead
 		if b.type in RETAIL:
 			@warning_ignore("integer_division")
-			var sales_tax := mini(b.sales * SALES_TAX / 100, ledger.balance(b.account()))
-			if ledger.transfer(b.account(), "gov", sales_tax, "sales tax"):
-				b.costs += sales_tax
+			var due_tax := mini(b.sales * sales_tax / 100, ledger.balance(b.account()))
+			if ledger.transfer(b.account(), "gov", due_tax, "sales tax"):
+				b.costs += due_tax
 			_reprice(b)
 		var profit: int = b.income - b.costs
 		if profit > 0 and not b.type in PUBLIC:
 			@warning_ignore("integer_division")
-			var levy := mini(profit * PROFIT_TAX / 100, ledger.balance(b.account()))
+			var levy := mini(profit * profit_tax / 100, ledger.balance(b.account()))
 			if ledger.transfer(b.account(), "gov", levy, "profit tax"):
 				profit -= levy
 		b.profits.append(profit)
@@ -840,7 +863,7 @@ func get_save_data() -> Dictionary:
 	return {
 		"ledger": ledger.to_data(), "businesses": list, "loans": loans.duplicate(),
 		"arrears": arrears.duplicate(), "player_owed": player_owed.duplicate(),
-		"opening_debt": opening_debt, "interest": interest,
+		"opening_debt": opening_debt, "interest": interest, "written_off": written_off,
 		"last_closed": last_closed, "cycle": cycle, "harvest": harvest, "shock": _shock, "rng": str(_rng.state),
 		"player": {"job": player_job, "due": player_due, "minutes": player_minutes, "level": player_level,
 			"absent": player_absent, "worked": player_worked, "food": player_food, "goods": player_goods, "education": player_education},
@@ -896,6 +919,7 @@ func apply_save_data(data: Dictionary) -> void:
 	for job in saved_owed:
 		player_owed[job] = int(saved_owed[job])
 	interest = int(data.get("interest", 0))
+	written_off = int(data.get("written_off", 0))
 	# 0.4.0 saves did not track these, so the difference becomes the opening figure.
 	opening_debt = int(data.get("opening_debt", 0))
 	if not data.has("opening_debt"):

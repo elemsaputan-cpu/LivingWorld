@@ -71,3 +71,13 @@ Observed in CI: total household money rose from about 1.8 to 5.9 million in five
 58. Vehicles keep lanes and spacing visually; crossing traffic at junctions still overlaps, and there are no traffic lights.
 59. The first-person view hides hair and face only.
 60. In a save from 0.5.x, converted town halls and schools replace some shops.
+
+## Society (0.7.0)
+61. Unrun. Cost of weather, rain and a midnight update on a phone is unmeasured.
+62. Offline progress is capped at two game days and uses averaged behaviour. Changing the phone clock can trigger it.
+63. Replay and automatic saving take a moment and may stutter.
+64. Construction only upgrades houses; no scaffolding is drawn, just a sign.
+65. Rain falls inside buildings near you.
+66. Festivals and disasters appear only as news and effects.
+67. Government rules are simple and not balanced; household money still tends to grow.
+68. Only the elderly die; partners formed outside a home never move in together, so births come from couples sharing a home.

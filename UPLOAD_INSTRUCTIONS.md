@@ -1,11 +1,11 @@
 # Upload Instructions
 
-## Updating from 0.5.2 to 0.6.0
+## Updating from 0.6.0 to 0.7.0
 1. Extract the ZIP.
 2. In your repository: **Add file -> Upload files**. Drag in **everything inside** the extracted folder, keeping folders.
 3. Commit to `main`. Same-named files are replaced; delete nothing.
-4. **Check that `assets/characters/person.glb` exists on GitHub** (a new binary file, about 180 KB), along with `src/life/life.gd`.
-5. Open **Actions**. If red, send the lines containing `FAIL`, `SCRIPT ERROR`, `Parse Error` or `ERROR:`.
+4. Confirm `src/society/` has 4 files, `src/world/calendar.gd` exists, `assets/characters/person.glb` was updated, and the workflow contains `timeout 2400`. If not, edit the workflow on GitHub and paste in the new contents.
+5. Open **Actions**. The build takes longer. If red, send the lines containing `FAIL`, `SCRIPT ERROR`, `Parse Error` or `month`.
 
 ## First upload
 The ZIP's top level is the repository root: `project.godot` must end up at the top of your repository, not inside a folder.

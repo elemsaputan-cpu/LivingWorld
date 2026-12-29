@@ -18,7 +18,8 @@ func _process(delta: float) -> void:
 	# Clients will receive time from the host; they must not run their own.
 	if not NetSession.is_authority():
 		return
-	_accumulator += delta
+	# A long stall (the app resuming) must not replay time here.
+	_accumulator += minf(delta, 1.0)
 	while _accumulator >= SECONDS_PER_GAME_MINUTE:
 		_accumulator -= SECONDS_PER_GAME_MINUTE
 		advance(1)

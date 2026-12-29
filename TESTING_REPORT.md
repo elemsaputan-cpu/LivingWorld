@@ -1,3 +1,34 @@
+# Testing Report - 0.7.0
+
+## Previous version (reported by owner)
+0.6.0 passed the phone checklist: 75 FPS (especially idle) to 100.
+
+## Performed now (no Godot available)
+| Check | Result |
+|---|---|
+| tools/validate_project.py, ZIP against source | pass |
+| Character model: nothing visible remains near the first-person camera (geometry check) | pass |
+
+No society behaviour was executed or simulated.
+
+## Written for CI, not yet run
+All earlier tests (with daily society events held still), plus: calendar, weather changes, day and night, storm travel, tax changes, birth, household ending, newcomers, construction, disaster, festival, six game months with consistency and balanced books, save/load, offline cap, no double replay, reopening, backwards clock.
+
+## Not verified
+Compilation, APK, appearance of weather and lighting, real Android pause, close and reopen behaviour, performance.
+
+## Phone checklist
+1. Your save loads; Menu > Save.
+2. First person shows no circle. Menu and panels are clear and not cut off.
+3. Watch a day pass: night, morning, date changing, rain.
+4. Play to midnight; read the news under Life.
+5. Press Home for two minutes, return: a catch-up message appears.
+6. Swipe the app away, wait, reopen: it resumes where you were, later in time.
+7. Report FPS idle and moving, and any pause at midnight or on reopening.
+
+---
+Earlier reports for reference:
+
 # Testing Report - 0.6.0
 
 ## Previous version (reported by owner)

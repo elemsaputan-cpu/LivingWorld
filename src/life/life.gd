@@ -27,6 +27,8 @@ var home := ""
 var friends := {}
 var first_person := false
 var sleeping := false
+## true while time away is replayed, so needs stay as you left them
+var away := false
 ## message for the screen, set when something happens on its own
 var notice := ""
 var _restored := false
@@ -84,7 +86,7 @@ func _apply_effects() -> void:
 
 
 func _on_minute(_now: int) -> void:
-	if not created or not NetSession.is_authority():
+	if away or not created or not NetSession.is_authority():
 		return
 	var running: bool = player.mode == 1 and Vector2(player.velocity.x, player.velocity.z).length() > 5.0
 	var effort := 2.0 if running else 1.0

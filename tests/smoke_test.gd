@@ -9,6 +9,9 @@ var _failures := 0
 func _ready() -> void:
 	var main: Node = load("res://scenes/main/main.tscn").instantiate()
 	add_child(main)
+	# Earlier checks need a still world; the society checks switch these back on.
+	main.get_node("Society").events_enabled = false
+	main.get_node("Weather").frozen = true
 	for i in 60:
 		await get_tree().physics_frame
 
@@ -73,6 +76,7 @@ func _ready() -> void:
 	await _check_transport(main)
 	await _check_travel_audit(main)
 	await _check_life(main)
+	await _check_society(main)
 
 	if _failures == 0:
 		print("SMOKE TEST PASSED")
@@ -1213,6 +1217,178 @@ func _check_life(main: Node) -> void:
 	life.leave_home()
 	life.created = false
 	DirAccess.remove_absolute(TEST_PATH)
+
+
+## Calendar, weather, government, population change, building and time away.
+func _check_society(main: Node) -> void:
+	var population = main.get_node("Population")
+	var economy = main.get_node("Economy")
+	var transport = main.get_node("Transport")
+	var society = main.get_node("Society")
+	var weather = main.get_node("Weather")
+	var government = main.get_node("Government")
+	var resume = main.get_node("Resume")
+	var life = main.get_node("Life")
+	var world: Node3D = main.get_node("World")
+	GameClock.apply_save_data({"total_minutes": 1440 * 60 + 480})
+	population.rebuild(30)
+	society.events_enabled = true
+	weather.frozen = false
+	var books = economy.ledger
+
+	var calendar: GDScript = load("res://src/world/calendar.gd")
+	_check(calendar.text(0) == "Mon 1 Jan, Year 1, Spring", "calendar starts correctly")
+	_check(calendar.year(60) == 2 and calendar.season(15) == 1 and calendar.season(45) == 3, "years and seasons advance")
+
+	var seen := {}
+	for i in 60:
+		GameClock.advance(360)
+		seen[weather.current] = true
+	_check(seen.size() >= 3, "weather changes: %s" % str(seen.keys()))
+	GameClock.apply_save_data({"total_minutes": 1440 * 80 + 720})
+	weather.current = "clear"
+	weather.apply_light()
+	var noon: float = world.sun.light_energy
+	GameClock.apply_save_data({"total_minutes": 1440 * 80 + 60})
+	weather.apply_light()
+	_check(noon > 0.8 and world.sun.light_energy < 0.2, "day and night")
+
+	var h = population.households.values()[0]
+	var home: Dictionary = world.services.record(h.home)
+	var far: Dictionary = world.services.record(population.households.values()[population.households.size() - 1].home)
+	var dry: int = transport._duration("car", home, far)
+	weather.current = "typhoon"
+	_check(transport._duration("car", home, far) > dry, "storms slow travel")
+	weather.current = "clear"
+
+	# Government reacts to the treasury.
+	government.reset()
+	books.transfer("gov", "world", books.balance("gov") + 500000, "test")
+	government.review()
+	_check(government.income_tax == 11 and economy.income_tax == 11, "a deficit raises taxes")
+	books.transfer("world", "gov", 1500000, "test")
+	government.review()
+	_check(economy.income_tax == 10, "a surplus lowers them")
+
+	# Births, deaths and newcomers keep every record consistent.
+	var parent = null
+	var family = null
+	for candidate in population.households.values():
+		var first = population.people[candidate.members[0]]
+		if first.spouse in candidate.members:
+			parent = first
+			family = candidate
+			break
+	var count: int = population.people.size()
+	var baby = population.birth(family, parent)
+	_check(population.people.size() == count + 1 and baby.parents.has(parent.id), "a child is born into a family")
+	_check_consistency(population)
+
+	var doomed = population.households.values()[3]
+	var doomed_id: String = doomed.id
+	transport._add_vehicle("scooter", doomed_id, world.services.record(doomed.home)["position"])
+	economy.borrow("hh:" + doomed_id, 500)
+	var doomed_home: String = doomed.home
+	var vacancies: int = world.services.vacancies(doomed_home)
+	for id in doomed.members.duplicate():
+		population.remove_resident(population.people[id])
+	population.retier()
+	_check(not population.households.has(doomed_id) and world.services.vacancies(doomed_home) > vacancies, "an emptied home becomes free")
+	_check(transport.vehicle_of(doomed_id) == null and books.balance("hh:" + doomed_id) == 0, "their vehicle and money are settled")
+	_check(books.audit() and economy.loan_error() == 0, "books balance after a household ends")
+	_check_consistency(population)
+
+	var households: int = population.households.size()
+	_check(population.immigrate("talisay") and population.households.size() == households + 1, "newcomers move in")
+	_check_consistency(population)
+
+	# Construction adds real housing.
+	var site: String = society.start_project(82)
+	_check(site != "" and world.services.record(site).get("site", false), "construction starts")
+	society.construction(86)
+	var built: Dictionary = world.services.record(site)
+	_check(built["kind"] == "apartment" and world.services.vacancies(site) == 12, "new apartments can be lived in")
+
+	var roads: float = government.road_condition
+	society.disaster("Typhoon")
+	_check(government.road_condition < roads and books.total("disaster repairs") > 0, "disasters cause damage")
+	var guest = null
+	for p in population.people.values():
+		if population.households[p.household].settlement == "marisol":
+			guest = p
+			break
+	guest.fun = 10.0
+	weather.current = "clear"
+	society.festival(706)
+	_check(guest.fun >= 35.0 and books.total("festival") > 0, "festivals are held and paid for")
+
+	# Half a year of independent life.
+	count = population.people.size()
+	var sound := true
+	for month in 6:
+		GameClock.advance(1440 * 5)
+		sound = sound and books.audit() and economy.loan_error() == 0
+		for b in economy.businesses.values():
+			sound = sound and b.food >= 0 and b.goods >= 0 and world.services.stock(b.id) >= 0
+		print("month %d: %d residents, %d households, unemployment %.0f%%, income tax %d%%, weather %s" % [month + 1, population.people.size(), population.households.size(), economy.unemployment() * 100.0, economy.income_tax, weather.current])
+	_check(sound, "books and stock stay sound for six months")
+	_check(population.people.size() > count * 0.8 and population.people.size() < count * 1.6, "population stays believable")
+	_check(economy.unemployment() < 0.3, "work remains available")
+	_check(not society.news.is_empty(), "the world reports its events")
+	_check_consistency(population)
+
+	var tax: int = government.income_tax
+	var reports: int = society.news.size()
+	count = population.people.size()
+	DirAccess.remove_absolute(TEST_PATH)
+	DirAccess.remove_absolute(TEST_PATH + ".bak")
+	_check(SaveManager.save_game(TEST_PATH), "society saves")
+	government.income_tax = 1
+	society.news.clear()
+	_check(SaveManager.load_game(TEST_PATH), "society loads")
+	_check(government.income_tax == tax and society.news.size() == reports and population.people.size() == count, "policy, news and people restored")
+	_check(world.services.record(site)["kind"] == "apartment", "new buildings survive loading")
+
+	# Closing and reopening.
+	life.create("Test Resident", life.look)
+	resume.path = "user://autosave_test.json"
+	DirAccess.remove_absolute(resume.path)
+	_check(resume.autosave(), "automatic save written")
+	var thirst: float = life.needs["thirst"]
+	var clock: int = GameClock.total_minutes
+	_check(resume.catch_up(100000.0) == 2880, "time away is capped at two days")
+	_check(resume.catch_up(100000.0) == 0 and not resume.autosave(), "it cannot be applied twice at once")
+	for i in 400:
+		await get_tree().process_frame
+		if resume.pending == 0:
+			break
+	var passed: int = GameClock.total_minutes - clock
+	_check(resume.pending == 0 and passed >= 2880 and passed < 2940, "offline progress completed")
+	_check(not population.coarse and absf(life.needs["thirst"] - thirst) < 1.0, "the player was not starved while away")
+	_check(resume.catch_up(-500.0) == 0 and resume.catch_up(20.0) == 0, "no progress for a short or backwards clock")
+
+	_check(resume.autosave(), "saved on leaving")
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(resume.path))
+	data["sections"]["meta"]["saved_at"] = resume.now_seconds() - 600.0
+	var file := FileAccess.open(resume.path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	clock = GameClock.total_minutes
+	_check(resume.restore() and resume.pending >= 290 and resume.pending <= 310, "reopening replays the absence")
+	for i in 100:
+		await get_tree().process_frame
+		if resume.pending == 0:
+			break
+	clock = GameClock.total_minutes
+	_check(resume.restore() and resume.pending == 0, "the same absence is not replayed again")
+	_check(books.audit() and economy.loan_error() == 0, "books balance after time away")
+	_check_consistency(population)
+
+	DirAccess.remove_absolute(resume.path)
+	DirAccess.remove_absolute(resume.path + ".bak")
+	DirAccess.remove_absolute(TEST_PATH)
+	DirAccess.remove_absolute(TEST_PATH + ".bak")
+	life.created = false
 
 
 func _teleport(world: Node3D, player: CharacterBody3D, at: Vector3) -> void:

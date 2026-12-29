@@ -90,7 +90,7 @@ def build():
     loft("shirt", [(0, 1.00, 0, 0.148, 0.102, mix("hips", "spine", 0.5)), (0, 1.10, 0, 0.135, 0.095, one("spine")),
                    (0, 1.24, 0, 0.165, 0.11, one("spine")), (0, 1.36, 0, 0.195, 0.115, one("spine")),
                    (0, 1.44, 0, 0.17, 0.09, one("spine")), (0, 1.48, 0, 0.07, 0.06, mix("spine", "neck", 0.5))])
-    loft("skin", [(0, 1.46, 0, 0.055, 0.055, one("neck")), (0, 1.56, 0, 0.05, 0.052, mix("neck", "head", 0.5))])
+    loft("head", [(0, 1.46, 0, 0.055, 0.055, one("neck")), (0, 1.56, 0, 0.05, 0.052, mix("neck", "head", 0.5))])
     for side, sx in (("l", -1), ("r", 1)):
         arm, fore, thigh, shin = "arm_" + side, "fore_" + side, "thigh_" + side, "shin_" + side
         loft("shirt", [(sx * 0.243, 1.22, 0, 0.042, 0.044, one(arm)), (sx * 0.228, 1.34, 0, 0.052, 0.056, one(arm)),
@@ -105,11 +105,11 @@ def build():
                        (sx * 0.10, 0.72, 0, 0.078, 0.082, one(thigh)), (sx * 0.095, 0.93, 0, 0.090, 0.098, mix("hips", thigh, 0.6))])
         loft("shoes", [(sx * 0.10, 0.0, -0.045, 0.062, 0.135, one(shin)), (sx * 0.10, 0.055, -0.040, 0.063, 0.128, one(shin)),
                        (sx * 0.10, 0.095, -0.012, 0.052, 0.078, one(shin)), (sx * 0.10, 0.13, 0.0, 0.050, 0.056, one(shin))])
-        ball("skin", (sx * 0.112, 1.665, 0.005), (0.018, 0.032, 0.022), "head", 6, 8)
+        ball("head", (sx * 0.112, 1.665, 0.005), (0.018, 0.032, 0.022), "head", 6, 8)
         ball("eyes", (sx * 0.040, 1.685, -0.103), (0.015, 0.010, 0.008), "head", 5, 8)
         ball("hair_base", (sx * 0.040, 1.712, -0.101), (0.028, 0.006, 0.008), "head", 4, 8)
-    ball("skin", (0, 1.665, 0), (0.112, 0.135, 0.115), "head", 14, 18)
-    ball("skin", (0, 1.655, -0.112), (0.016, 0.028, 0.020), "head", 6, 8)
+    ball("head", (0, 1.665, 0), (0.112, 0.135, 0.115), "head", 14, 18)
+    ball("head", (0, 1.655, -0.112), (0.016, 0.028, 0.020), "head", 6, 8)
     ball("lips", (0, 1.605, -0.100), (0.032, 0.008, 0.010), "head", 4, 10)
     # hairstyles: each covers crown and back, leaving the face open
     cap = lambda x, y, z: y > 0.45 or (y > -0.15 and z > -0.25) or (y > -0.55 and z > 0.35)
@@ -208,7 +208,7 @@ def write(path):
             nodes[parent].setdefault("children", []).append(i)
     inverse = flat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -p[0], -p[1], -p[2], 1] for _, _, p in JOINTS)
     skin = {"name": "rig", "joints": list(range(len(JOINTS))), "inverseBindMatrices": add(inverse, "f", 5126, "MAT4", len(JOINTS)), "skeleton": 0}
-    colours = {"skin": (0.72, 0.50, 0.36), "shirt": (0.20, 0.38, 0.62), "pants": (0.16, 0.18, 0.24), "shoes": (0.08, 0.06, 0.05),
+    colours = {"skin": (0.72, 0.50, 0.36), "head": (0.72, 0.50, 0.36), "shirt": (0.20, 0.38, 0.62), "pants": (0.16, 0.18, 0.24), "shoes": (0.08, 0.06, 0.05),
                "eyes": (0.03, 0.02, 0.02), "lips": (0.45, 0.20, 0.18)}
     meshes, materials, mesh_nodes = [], [], []
     for name, p in PARTS.items():

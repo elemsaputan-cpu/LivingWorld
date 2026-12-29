@@ -266,7 +266,8 @@ func _generate() -> void:
 			shops[b.settlement].append(b.id)
 	for kind in RATES:
 		for s in world.data.settlements:
-			if _rng.randf() >= float(RATES[kind]) / 24.0:
+			var risk: float = economy.society.weather.factor("fire") if kind == "fire" and economy.society != null else 1.0
+			if _rng.randf() >= float(RATES[kind]) * risk / 24.0:
 				continue
 			if kind == "medical":
 				var ids: Array = population.people.keys()

@@ -58,6 +58,7 @@ func apply(values: Dictionary) -> void:
 		look[key] = clampi(int(values.get(key, DEFAULT[key])), 0, choices(key) - 1)
 	for key in ["skin", "shirt", "pants", "shoes"]:
 		_tint(key, PALETTE[key][look[key]])
+	_tint("head", PALETTE["skin"][look["skin"]])
 	_tint("eyes", Color(0.03, 0.02, 0.02))
 	_tint("lips", Color(0.45, 0.20, 0.18))
 	_tint("hair_base", PALETTE["hair_color"][look["hair_color"]])
@@ -82,12 +83,20 @@ func mesh(name_of_part: String) -> MeshInstance3D:
 	return _meshes.get(name_of_part)
 
 
+## Small features are not worth drawing on distant figures.
+func set_detail(near: bool) -> void:
+	for part in ["eyes", "lips", "hair_base"]:
+		var node := mesh(part)
+		if node != null:
+			node.visible = near and _head_visible
+
+
 func _show_head() -> void:
 	for style in 4:
 		var hair := mesh("hair_" + HAIR[style])
 		if hair != null:
 			hair.visible = _head_visible and look["hair"] == style
-	for part in ["eyes", "lips", "hair_base"]:
+	for part in ["head", "eyes", "lips", "hair_base"]:
 		var node := mesh(part)
 		if node != null:
 			node.visible = _head_visible

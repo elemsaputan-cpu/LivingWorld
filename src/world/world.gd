@@ -15,6 +15,8 @@ var layout := Layout.new()
 var roads := RoadNetwork.new()
 var services := Services.new()
 var worst_build_ms := 0
+var sun: DirectionalLight3D
+var sky_settings: Environment
 var focus: Node3D
 var chunks := {}
 var pool: Array = []
@@ -91,6 +93,14 @@ func ensure_ground(at: Vector3) -> void:
 		_build(_queue.pop_front())
 
 
+## Redraws the chunk holding a changed building.
+func rebuild_at(at: Vector3) -> void:
+	var key := WorldData.chunk_key(Vector2(at.x, at.z))
+	if chunks.has(key):
+		chunks[key].lod = -1
+		_center = Vector2i(1 << 20, 0)
+
+
 func pending_chunks() -> int:
 	return _queue.size()
 
@@ -135,7 +145,7 @@ func _build(key: Vector2i) -> void:
 
 
 func _add_sky() -> void:
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50.0, 35.0, 0.0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 70.0
@@ -154,6 +164,7 @@ func _add_sky() -> void:
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = environment
 	add_child(world_environment)
+	sky_settings = environment
 
 
 ## A single plane at sea level serves as both the sea and the river.

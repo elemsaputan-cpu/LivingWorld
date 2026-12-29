@@ -34,6 +34,7 @@ const FORECOURT := 20.0
 var world: Node3D
 var population: Population
 var economy: Economy
+var society: Node
 var player: Player
 var config := {}
 var vehicles := {}
@@ -114,6 +115,11 @@ func _tax(amount: int) -> int:
 	return amount * int(config["tax_percent"]) / 100
 
 
+func remove_vehicle(owner: String) -> void:
+	vehicles.erase(_owned.get(owner, ""))
+	_owned.erase(owner)
+
+
 # ---- how residents travel
 
 func _congestion(settlement: String) -> float:
@@ -155,7 +161,10 @@ func _plan_mode(p: Person, h: Household, from: Dictionary, to: Dictionary) -> St
 
 
 func _duration(mode: String, from: Dictionary, to: Dictionary) -> int:
+	# Bad weather and worn roads slow every journey.
 	var distance := Travel.estimate(from, to)
+	if society != null:
+		distance /= society.weather.factor("travel") * (0.6 + 0.4 * society.government.road_condition / 100.0)
 	if mode == "walk":
 		return clampi(ceili(distance / WALK_PER_MINUTE), 1, LONG_WALK)
 	if mode == "jeep":

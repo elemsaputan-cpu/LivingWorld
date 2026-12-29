@@ -18,6 +18,10 @@ const Life := preload("res://src/life/life.gd")
 const Signs := preload("res://src/ui/signs.gd")
 const CreatorUi := preload("res://src/ui/creator_ui.gd")
 const PlayerUi := preload("res://src/ui/player_ui.gd")
+const Weather := preload("res://src/society/weather.gd")
+const Government := preload("res://src/society/government.gd")
+const Society := preload("res://src/society/society.gd")
+const Resume := preload("res://src/society/resume.gd")
 
 
 func _ready() -> void:
@@ -121,3 +125,35 @@ func _ready() -> void:
 	player_ui.signs = signs
 	player_ui.creator = creator
 	add_child(player_ui)
+
+	var weather := Weather.new()
+	weather.name = "Weather"
+	weather.world = world
+	weather.player = player
+	add_child(weather)
+
+	var government := Government.new()
+	government.name = "Government"
+	government.economy = economy
+	add_child(government)
+
+	var society := Society.new()
+	society.name = "Society"
+	society.world = world
+	society.economy = economy
+	society.population = population
+	society.weather = weather
+	society.government = government
+	society.public_services = public_services
+	add_child(society)
+	world_ui.society = society
+	player_ui.society = society
+
+	# Added last: it restores the automatic save once everything exists.
+	var resume := Resume.new()
+	resume.name = "Resume"
+	resume.population = population
+	resume.life = life
+	resume.society = society
+	resume.hud = hud
+	add_child(resume)
